@@ -119,6 +119,7 @@
   .add-form input.month-input { max-width: 140px; }
   .add-form select { max-width: 150px; flex: none; }
   .add-form label.chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-soft); width: auto; }
+  .add-form input.new-cat-input { display: none; max-width: 100%; }
   .add-form button { background: var(--accent); color: #fff; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 600; font-size: 14px; cursor: pointer; flex: none; }
   .add-form button:hover { background: var(--accent-ink); }
   .form-err { font-size: 12px; color: var(--danger); min-height: 14px; }
@@ -327,10 +328,7 @@
     { id: "fuel", label: "Fuel" },
     { id: "baby", label: "Baby" },
     { id: "eatout", label: "Eating out & takeaways" },
-    { id: "household", label: "Household & toiletries" },
-    { id: "personal", label: "Personal spending" },
-    { id: "clothing", label: "Clothing" },
-    { id: "buffer", label: "Buffer / surprises" }
+    { id: "personal", label: "Personal spending" }
   ];
   var SAVING_CATS = [
     { id: "locked", label: "Locked savings" },
@@ -339,8 +337,47 @@
     { id: "debtrepay", label: "Extra debt repayment" }
   ];
   var PERSON_LABEL = { waqar: "Waqar", zahraa: "Zahraa", joint: "Joint" };
-  function catLabel(list, id) { var f = list.filter(function (c) { return c.id === id; })[0]; return f ? f.label : id; }
-  function billColor(id) { var f = BILL_CATS.filter(function (c) { return c.id === id; })[0]; return f ? f.color : "#7a7f74"; }
+  var CUSTOM_CAT_PALETTE = ["#3f6ea0", "#a4442f", "#7a4f9e", "#c2703d", "#4f8a8a", "#8a6d4f", "#5f7a3f", "#7a7f74", "#2c6e8f", "#9a5b8f", "#6f7a3f", "#a05a5a"];
+  function slugify(s) {
+    return String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-+|-+$)/g, "") || "other";
+  }
+  function titleCase(s) {
+    return String(s).replace(/[-_]+/g, " ").replace(/\w\S*/g, function (t) { return t.charAt(0).toUpperCase() + t.substr(1); });
+  }
+  function hashColor(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    return CUSTOM_CAT_PALETTE[h % CUSTOM_CAT_PALETTE.length];
+  }
+  function catLabel(list, id) { var f = list.filter(function (c) { return c.id === id; })[0]; return f ? f.label : titleCase(id); }
+  function billColor(id) { var f = BILL_CATS.filter(function (c) { return c.id === id; })[0]; return f ? f.color : hashColor(id); }
+  // Fixed categories plus any custom ones present in the given items, so a
+  // user-added category always shows up in its section and in the donut.
+  function categoriesFor(fixedList, items) {
+    var seen = {}, extra = [];
+    fixedList.forEach(function (c) { seen[c.id] = true; });
+    items.forEach(function (it) {
+      if (!seen[it.category]) { seen[it.category] = true; extra.push({ id: it.category, label: titleCase(it.category) }); }
+    });
+    return fixedList.concat(extra);
+  }
+  function categorySelectOptions(list) {
+    return list.map(function (c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join("") +
+      '<option value="__new__">+ Add new category…</option>';
+  }
+  function wireCategorySelect(form) {
+    var select = form.querySelector('select[name="category"]');
+    var customInput = form.querySelector('input[name="new_category"]');
+    if (!select || !customInput) return;
+    select.addEventListener("change", function () {
+      customInput.style.display = select.value === "__new__" ? "block" : "none";
+      if (select.value === "__new__") customInput.focus();
+    });
+  }
+  function resolveCategory(form) {
+    if (form.category.value !== "__new__") return form.category.value;
+    return slugify(form.new_category.value);
+  }
 
   function startApp() {
     document.getElementById("lockOverlay").style.display = "none";
@@ -783,8 +820,9 @@
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
     document.getElementById("savingsTot").textContent = fmt(total);
 
+    var savingCats = categoriesFor(SAVING_CATS, items);
     var html = "";
-    SAVING_CATS.forEach(function (cat) {
+    savingCats.forEach(function (cat) {
       var rows = items.filter(function (i) { return i.category === cat.id; });
       if (!rows.length) return;
       var subtotal = rows.reduce(function (s, i) { return s + i.amount; }, 0);
@@ -797,12 +835,15 @@
       '<div class="row"><input type="text" name="label" placeholder="Label" maxlength="80" required></div>' +
       '<div class="row">' +
       '<input type="number" name="amount" class="amt-input" placeholder="0.00" step="0.01" min="0.01" required>' +
-      '<select name="category">' + SAVING_CATS.map(function (c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join("") + '</select>' +
+      '<select name="category">' + categorySelectOptions(SAVING_CATS) + '</select>' +
       '<select name="person"><option value="joint" selected>Joint</option><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option></select>' +
-      '<button type="submit">Add</button></div><div class="form-err"></div></form>';
+      '<button type="submit">Add</button></div>' +
+      '<input type="text" name="new_category" class="new-cat-input" placeholder="New category name">' +
+      '<div class="form-err"></div></form>';
 
     var body = document.getElementById("savingsBody");
     body.innerHTML = html;
+    wireCategorySelect(document.getElementById("addSavingForm"));
     body.querySelectorAll("[data-tick]").forEach(function (t) {
       t.addEventListener("click", function () {
         var id = t.getAttribute("data-tick");
@@ -825,8 +866,11 @@
       errEl.textContent = "";
       if (!label) { errEl.textContent = "Add a label."; return; }
       if (!isFinite(amount) || amount <= 0) { errEl.textContent = "Enter an amount greater than 0."; return; }
-      insertItem({ kind: "saving", category: form.category.value, person: form.person.value, label: label, amount: Math.round(amount * 100) / 100, done: false });
+      var category = resolveCategory(form);
+      if (!category) { errEl.textContent = "Enter a name for the new category."; return; }
+      insertItem({ kind: "saving", category: category, person: form.person.value, label: label, amount: Math.round(amount * 100) / 100, done: false });
       form.reset();
+      form.querySelector(".new-cat-input").style.display = "none";
     });
 
     function savingRow(it) {
@@ -845,8 +889,9 @@
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
     document.getElementById("livingTot").textContent = fmt(total);
 
+    var livingCats = categoriesFor(LIVING_CATS, items);
     var html = "";
-    LIVING_CATS.forEach(function (cat) {
+    livingCats.forEach(function (cat) {
       var rows = items.filter(function (i) { return i.category === cat.id; });
       rows.forEach(function (it) { html += livingRow(it); });
     });
@@ -856,12 +901,15 @@
       '<div class="row"><input type="text" name="label" placeholder="Label" maxlength="80" required></div>' +
       '<div class="row">' +
       '<input type="number" name="amount" class="amt-input" placeholder="0.00" step="0.01" min="0.01" required>' +
-      '<select name="category">' + LIVING_CATS.map(function (c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join("") + '</select>' +
+      '<select name="category">' + categorySelectOptions(LIVING_CATS) + '</select>' +
       '<select name="person"><option value="joint" selected>Joint</option><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option></select>' +
-      '<button type="submit">Add</button></div><div class="form-err"></div></form>';
+      '<button type="submit">Add</button></div>' +
+      '<input type="text" name="new_category" class="new-cat-input" placeholder="New category name">' +
+      '<div class="form-err"></div></form>';
 
     var body = document.getElementById("livingBody");
     body.innerHTML = html;
+    wireCategorySelect(document.getElementById("addLivingForm"));
 
     body.querySelectorAll("input[data-living-budget]").forEach(function (inp) {
       inp.addEventListener("change", function () {
@@ -898,8 +946,11 @@
       errEl.textContent = "";
       if (!label) { errEl.textContent = "Add a label."; return; }
       if (!isFinite(amount) || amount <= 0) { errEl.textContent = "Enter an amount greater than 0."; return; }
-      insertItem({ kind: "living", category: form.category.value, person: form.person.value, label: label, amount: Math.round(amount * 100) / 100, spent: 0 });
+      var category = resolveCategory(form);
+      if (!category) { errEl.textContent = "Enter a name for the new category."; return; }
+      insertItem({ kind: "living", category: category, person: form.person.value, label: label, amount: Math.round(amount * 100) / 100, spent: 0 });
       form.reset();
+      form.querySelector(".new-cat-input").style.display = "none";
     });
 
     function livingRow(it) {
@@ -930,8 +981,9 @@
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
     document.getElementById("billsTot").textContent = fmt(total);
 
+    var billCats = categoriesFor(BILL_CATS, items);
     var html = "";
-    BILL_CATS.forEach(function (cat) {
+    billCats.forEach(function (cat) {
       var rows = items.filter(function (i) { return i.category === cat.id; }).sort(function (a, b) {
         var da = a.due_day == null ? 99 : a.due_day, db = b.due_day == null ? 99 : b.due_day;
         return da - db;
@@ -948,9 +1000,10 @@
       '<div class="row">' +
       '<input type="number" name="amount" class="amt-input" placeholder="0.00" step="0.01" min="0.01" required>' +
       '<input type="number" name="due_day" class="day-input" placeholder="Due day" min="1" max="31">' +
-      '<select name="category">' + BILL_CATS.map(function (c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join("") + '</select>' +
+      '<select name="category">' + categorySelectOptions(BILL_CATS) + '</select>' +
       '<select name="person"><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option><option value="joint" selected>Joint</option></select>' +
       '</div>' +
+      '<input type="text" name="new_category" class="new-cat-input" placeholder="New category name">' +
       '<div class="row"><input type="month" name="end_month" class="month-input" title="Last month paid (optional)">' +
       '<label class="chk"><input type="checkbox" name="one_off"> One-off (not copied forward)</label></div>' +
       '<div class="row"><button type="submit">Add bill</button></div>' +
@@ -958,6 +1011,7 @@
 
     var body = document.getElementById("billsBody");
     body.innerHTML = html;
+    wireCategorySelect(document.getElementById("addBillForm"));
 
     body.querySelectorAll("[data-tick]").forEach(function (t) {
       t.addEventListener("click", function (ev) {
@@ -1020,12 +1074,15 @@
       errEl.textContent = "";
       if (!label) { errEl.textContent = "Add a label."; return; }
       if (!isFinite(amount) || amount <= 0) { errEl.textContent = "Enter an amount greater than 0."; return; }
+      var category = resolveCategory(form);
+      if (!category) { errEl.textContent = "Enter a name for the new category."; return; }
       insertItem({
-        kind: "expense", category: form.category.value, person: form.person.value, label: label,
+        kind: "expense", category: category, person: form.person.value, label: label,
         amount: Math.round(amount * 100) / 100, due_day: dueDay,
         end_month: form.end_month.value || null, one_off: form.one_off.checked, done: false
       });
       form.reset();
+      form.querySelector(".new-cat-input").style.display = "none";
     });
 
     function billRow(it) {
