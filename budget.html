@@ -352,6 +352,10 @@
   }
 
   function initLock() {
+    // Passcode lock temporarily disabled — remove the early return below to re-enable.
+    startApp();
+    return;
+
     var unlocked = false;
     try { unlocked = localStorage.getItem("ledger_unlocked") === "yes"; } catch (e) {}
     if (unlocked) { startApp(); return; }
