@@ -138,6 +138,28 @@
   .lock-card button:hover { background: var(--accent-ink); }
   .lock-card .lock-err { font-size: 12px; color: var(--danger); min-height: 16px; margin-top: 8px; }
   #app { display: none; }
+
+  .view-switcher { position: relative; }
+  .view-btn {
+    display: flex; align-items: baseline; gap: 6px; background: none; border: none; cursor: pointer;
+    color: var(--ink); font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 600;
+    letter-spacing: -0.01em; padding: 0;
+  }
+  .view-btn .caret { font-family: 'Figtree', sans-serif; font-size: 11px; color: var(--ink-faint); }
+  .view-menu {
+    position: absolute; top: calc(100% + 8px); left: 0; z-index: 50; min-width: 260px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  }
+  .view-menu[hidden] { display: none; }
+  .view-menu button {
+    display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
+    color: var(--ink); font-family: 'Figtree', sans-serif; font-size: 14px; font-weight: 600;
+    padding: 9px 10px; border-radius: 9px;
+  }
+  .view-menu button:hover, .view-menu button.active { background: var(--accent-soft); }
+  .view-menu button small { display: block; font-weight: 400; color: var(--ink-soft); font-size: 12px; margin-top: 2px; }
+  #budgetFrame { width: 100%; max-width: 640px; margin: 0 auto; display: none; border: none; height: 800px; }
 </style>
 </head>
 <body>
@@ -153,7 +175,15 @@
   </div>
 </div>
 <div class="wrap" id="app">
-  <div class="masthead"><h1>🧾 The Ledger</h1></div>
+  <div class="masthead">
+    <div class="view-switcher">
+      <button type="button" class="view-btn" id="viewBtn"><span id="viewTitle">🧾 The Ledger</span><span class="caret">▼</span></button>
+      <div class="view-menu" id="viewMenu" hidden>
+        <button type="button" data-view="ledger">🧾 The Ledger<small>Day-to-day spending</small></button>
+        <button type="button" data-view="budget">💷 The Budget<small>Income, bills, savings &amp; living money</small></button>
+      </div>
+    </div>
+  </div>
 
   <div class="name-bar">
     <label for="nameInput">Your name</label>
@@ -199,13 +229,14 @@
 
   function startApp() {
     document.getElementById("lockOverlay").style.display = "none";
-    document.getElementById("app").style.display = "";
+    document.getElementById("app").style.display = "block";
     render();
     loadEntries();
     subscribeRealtime();
+    initViewSwitcher();
   }
 
-  (function initLock() {
+  function initLock() {
     var unlocked = false;
     try { unlocked = localStorage.getItem("ledger_unlocked") === "yes"; } catch (e) {}
     if (unlocked) { startApp(); return; }
@@ -227,7 +258,66 @@
         }
       });
     });
-  })();
+  }
+
+  function initViewSwitcher() {
+    var btn = document.getElementById("viewBtn");
+    var menu = document.getElementById("viewMenu");
+    var titleEl = document.getElementById("viewTitle");
+    var appEl = document.getElementById("app");
+    var frame = null;
+
+    function ensureFrame() {
+      if (frame) return frame;
+      frame = document.createElement("iframe");
+      frame.id = "budgetFrame";
+      frame.src = "budget.html";
+      frame.setAttribute("scrolling", "no");
+      document.body.appendChild(frame);
+      window.addEventListener("message", function (ev) {
+        if (ev.data && ev.data.type === "budget-height" && frame && ev.source === frame.contentWindow && ev.data.height > 0) {
+          frame.style.height = ev.data.height + "px";
+        }
+      });
+      return frame;
+    }
+
+    function setView(view) {
+      try { localStorage.setItem("ledger_view", view); } catch (e) {}
+      titleEl.textContent = view === "budget" ? "💷 The Budget" : "🧾 The Ledger";
+      menu.querySelectorAll("button[data-view]").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-view") === view);
+      });
+      if (view === "budget") {
+        appEl.style.display = "none";
+        ensureFrame().style.display = "block";
+      } else {
+        appEl.style.display = "block";
+        if (frame) frame.style.display = "none";
+      }
+    }
+
+    btn.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      menu.hidden = !menu.hidden;
+    });
+    menu.querySelectorAll("button[data-view]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        setView(b.getAttribute("data-view"));
+        menu.hidden = true;
+      });
+    });
+    document.addEventListener("click", function (ev) {
+      if (!menu.hidden && !menu.contains(ev.target) && ev.target !== btn) menu.hidden = true;
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") menu.hidden = true;
+    });
+
+    var startView = "ledger";
+    try { startView = localStorage.getItem("ledger_view") || "ledger"; } catch (e) {}
+    setView(startView);
+  }
 
   var CATS = [
     { id: "food",      label: "Food",      color: "#1f6e5c" },
@@ -485,6 +575,8 @@
         .subscribe();
     } catch (e) {}
   }
+
+  initLock();
 
 })();
 </script>
