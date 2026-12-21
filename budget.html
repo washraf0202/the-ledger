@@ -981,18 +981,12 @@
     var total = items.reduce(function (s, i) { return s + i.amount; }, 0);
     document.getElementById("billsTot").textContent = fmt(total);
 
-    var billCats = categoriesFor(BILL_CATS, items);
     var html = "";
-    billCats.forEach(function (cat) {
-      var rows = items.filter(function (i) { return i.category === cat.id; }).sort(function (a, b) {
-        var da = a.due_day == null ? 99 : a.due_day, db = b.due_day == null ? 99 : b.due_day;
-        return da - db;
-      });
-      if (!rows.length) return;
-      var subtotal = rows.reduce(function (s, i) { return s + i.amount; }, 0);
-      html += '<div class="cat-title">' + cat.label + '<span class="num">' + fmt(subtotal) + '</span></div>';
-      rows.forEach(function (it) { html += billRow(it); });
+    var sortedItems = items.slice().sort(function (a, b) {
+      var da = a.due_day == null ? 99 : a.due_day, db = b.due_day == null ? 99 : b.due_day;
+      return da - db;
     });
+    sortedItems.forEach(function (it) { html += billRow(it); });
     if (!items.length) html += '<div class="empty-state">No fixed bills set up for this month yet.</div>';
 
     html += '<form class="add-form" id="addBillForm">' +
