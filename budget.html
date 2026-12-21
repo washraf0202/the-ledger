@@ -902,15 +902,16 @@
     var body = document.getElementById("paydayBody");
     if (!plan) { body.innerHTML = '<div class="empty-state">Add income with a payday to see a plan.</div>'; return; }
 
-    var html = '<div class="plan-intro">Money is assigned in the order it lands: living costs first, ' +
-      'then whatever bills fall due before the next payday, then this month\'s savings. ' +
-      '"Running total" carries any surplus or shortfall forward through the month, so a shortfall in one ' +
-      'period isn\'t a problem if an earlier payday is still ahead.</div>';
+    var html = '<div class="plan-intro">Both incomes are treated as one shared pot, not separate paycheques. ' +
+      'Money is assigned in the order it lands: living costs first, then whatever bills fall due before the ' +
+      'next payday, then this month\'s savings. The combined balance below carries forward through the whole ' +
+      'month, so it only counts as a real problem if that combined total goes negative \u2014 one payday coming ' +
+      'in lighter than that period\'s bills is normal and expected.</div>';
 
     plan.rows.forEach(function (r) {
       var who = r.payday.labels.join(" + ");
-      var shortfall = r.left < 0;
-      html += '<div class="pay-period' + (shortfall ? " short" : "") + '">';
+      var short = r.running < 0;
+      html += '<div class="pay-period' + (short ? " short" : "") + '">';
       html += '<div class="pay-head"><div><div class="who">' + escapeHtml(who) + '</div>' +
         '<div class="day">Paid ' + ordinal(r.payday.day) + '</div></div>' +
         '<div class="amt num">' + fmt(r.payday.amount) + '</div></div>';
@@ -929,11 +930,11 @@
       if (r.savingsShare > 0) {
         html += '<div class="pay-line"><span>Savings (this share of the month)</span><span class="amt">' + fmt(r.savingsShare) + '</span></div>';
       }
+      html += '<div class="pay-line"><span>This payday\'s own net</span><span class="amt">' + (r.left < 0 ? "-" : "+") + fmt(Math.abs(r.left)) + '</span></div>';
       html += '</div>';
 
-      html += '<div class="pay-result"><span class="l">' + (shortfall ? "Shortfall this period" : "Spare after this period") + '</span>' +
-        '<span class="v num ' + (shortfall ? "neg" : "pos") + '">' + fmt(Math.abs(r.left)) + '</span></div>';
-      html += '<div class="pay-running">Running total: <span class="' + (r.running < 0 ? "neg" : "") + '">' + fmt(r.running) + '</span></div>';
+      html += '<div class="pay-result"><span class="l">' + (short ? "Combined balance \u2014 short" : "Combined balance after this payday") + '</span>' +
+        '<span class="v num ' + (short ? "neg" : "pos") + '">' + fmt(r.running) + '</span></div>';
       html += '</div>';
     });
 
