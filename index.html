@@ -136,6 +136,32 @@
   .import-msg.err { color: var(--danger); }
   .import-msg.ok { color: var(--accent); }
 
+  .insights-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 18px; overflow: hidden; }
+  .insights-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px; cursor: pointer; user-select: none; }
+  .insights-head h2 { font-size: 16px; font-weight: 600; }
+  .insights-head .chev { font-size: 12px; color: var(--ink-faint); transition: transform 0.15s ease; flex: none; }
+  .insights-card.open .chev { transform: rotate(90deg); }
+  .insights-body { display: none; padding: 0 20px 20px; }
+  .insights-card.open .insights-body { display: block; }
+  .insights-month-bars { display: flex; gap: 8px; align-items: flex-end; height: 110px; margin: 12px 0 6px; }
+  .insights-month-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .insights-month-bar .bar { width: 100%; max-width: 48px; background: var(--accent); border-radius: 6px 6px 0 0; }
+  .insights-month-bar .amt { font-size: 10.5px; font-weight: 600; margin-bottom: 3px; }
+  .insights-month-bar .lbl { font-size: 11px; color: var(--ink-soft); margin-top: 6px; }
+  .insights-cat-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .insights-cat-row:last-of-type { border-bottom: none; }
+  .insights-cat-row .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .insights-cat-row .lbl { flex: 1; color: var(--ink-soft); }
+  .insights-cat-row .amt { font-weight: 600; }
+  .insights-cat-row .pct { color: var(--ink-faint); width: 38px; text-align: right; flex: none; }
+  .insight-note { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+  .insight-note:last-of-type { border-bottom: none; }
+  .insight-note .ic { flex: none; font-size: 16px; }
+  .insight-note .t { flex: 1; color: var(--ink-soft); }
+  .insight-note .t b { color: var(--ink); font-weight: 600; }
+  .insights-subhead { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); margin: 18px 0 6px; }
+  .insights-subhead:first-child { margin-top: 0; }
+
   .add-form { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
   .add-form .row { display: flex; gap: 8px; }
   .add-form input, .add-form select { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 14px; width: 100%; }
@@ -250,6 +276,14 @@
       <div class="import-hint">Works with a CSV export from your bank. Nothing leaves your browser until you choose to import — review and categorise every transaction first.</div>
       <div id="importResults"></div>
     </div>
+  </div>
+
+  <div class="insights-card" id="insightsCard">
+    <div class="insights-head" data-toggle="insightsCard">
+      <h2>Spending insights</h2>
+      <span class="chev">&#9656;</span>
+    </div>
+    <div class="insights-body" id="insightsBody"></div>
   </div>
 
   <div class="month-bar">
@@ -629,6 +663,7 @@
       });
       setSyncNote("");
       render();
+      renderInsights();
     });
   }
 
@@ -812,6 +847,11 @@
     document.querySelector('[data-toggle="importCard"]').addEventListener("click", function () {
       card.classList.toggle("open");
     });
+    var insightsCard = document.getElementById("insightsCard");
+    document.querySelector('[data-toggle="insightsCard"]').addEventListener("click", function () {
+      insightsCard.classList.toggle("open");
+    });
+    insightsCard.classList.add("open");
 
     var fileInput = document.getElementById("importFile");
     var resultsEl = document.getElementById("importResults");
@@ -913,6 +953,87 @@
     function statChip(label, val) {
       return '<div class="import-stat"><div class="l">' + label + '</div><div class="v">' + val + '</div></div>';
     }
+  }
+
+  // ======================= SPENDING INSIGHTS =======================
+  var INSIGHT_PATTERNS = [
+    { label: "Family transfers &amp; gifts", icon: "\u{1F46A}", res: [/yasmeen ashraf/i, /mohammad ashraf/i, /humzah wasim/i, /\by ashraf\b/i, /aniqa ashraf/i, /maria ashraf/i, /e a mamashee/i, /awais safdar/i, /daanish ejaz/i, /mohammad shahbaz/i] },
+    { label: "Credit card payments (Capital One)", icon: "\u{1F4B3}", res: [/capital one/i] },
+    { label: "Money sent abroad (Remitly)", icon: "\u2708\uFE0F", res: [/remitly/i] },
+    { label: "Buy-now-pay-later (Klarna)", icon: "\u{1F6CD}\uFE0F", res: [/klarna/i] },
+    { label: "ATM cash withdrawals", icon: "\u{1F3E7}", res: [/\batm\b/i] }
+  ];
+
+  function renderInsights() {
+    var body = document.getElementById("insightsBody");
+    if (!entries.length) { body.innerHTML = '<div class="empty-state">No spending logged yet.</div>'; return; }
+
+    var byMonth = {};
+    entries.forEach(function (e) {
+      var m = (e.date || "").slice(0, 7);
+      if (!m) return;
+      byMonth[m] = (byMonth[m] || 0) + e.amount;
+    });
+    var months = Object.keys(byMonth).sort();
+    var recentMonths = months.slice(-6);
+    var maxVal = Math.max.apply(null, recentMonths.map(function (m) { return byMonth[m]; }).concat([1]));
+
+    var html = '<div class="insights-subhead">Monthly totals</div>';
+    html += '<div class="insights-month-bars">' + recentMonths.map(function (m) {
+      var v = byMonth[m];
+      var h = Math.max(4, Math.round((v / maxVal) * 100));
+      var p = m.split("-");
+      var label = MONTH_NAMES[+p[1] - 1].slice(0, 3) + " " + p[0].slice(2);
+      return '<div class="insights-month-bar"><div class="amt num">' + fmt(v) + '</div>' +
+        '<div class="bar" style="height:' + h + '%"></div><div class="lbl">' + label + '</div></div>';
+    }).join("") + '</div>';
+
+    if (recentMonths.length >= 2) {
+      var last = recentMonths[recentMonths.length - 1];
+      var prev = recentMonths[recentMonths.length - 2];
+      var diff = byMonth[last] - byMonth[prev];
+      var pct = byMonth[prev] > 0 ? (diff / byMonth[prev]) * 100 : 0;
+      var p2 = last.split("-");
+      html += '<div class="insight-note"><div class="ic">' + (diff > 0 ? "\u{1F53A}" : "\u{1F53B}") + '</div><div class="t">' +
+        '<b>' + MONTH_NAMES[+p2[1] - 1] + '</b> ' + (diff >= 0 ? "was " + fmt(Math.abs(diff)) + " higher" : "was " + fmt(Math.abs(diff)) + " lower") +
+        ' than the month before (' + (pct >= 0 ? "+" : "") + pct.toFixed(0) + '%).</div></div>';
+    }
+
+    var catTotals = categoryBreakdown(entries);
+    var catTotal = Object.keys(catTotals).reduce(function (s, k) { return s + catTotals[k]; }, 0);
+    var catKeys = Object.keys(catTotals).filter(function (k) { return k !== "_none"; }).sort(function (a, b) { return catTotals[b] - catTotals[a]; });
+
+    html += '<div class="insights-subhead">Where it all goes (all time logged)</div>';
+    html += catKeys.map(function (k) {
+      var info = catInfo(k);
+      var label = info ? info.label : k;
+      var color = info ? info.color : "#888";
+      var pct = catTotal > 0 ? (catTotals[k] / catTotal) * 100 : 0;
+      return '<div class="insights-cat-row"><span class="dot" style="background:' + color + '"></span>' +
+        '<span class="lbl">' + escapeHtml(label) + '</span><span class="amt num">' + fmt(catTotals[k]) + '</span>' +
+        '<span class="pct num">' + pct.toFixed(0) + '%</span></div>';
+    }).join("");
+    if (catTotals["_none"]) {
+      html += '<div class="insights-cat-row"><span class="dot" style="background:#888"></span>' +
+        '<span class="lbl">Uncategorised</span><span class="amt num">' + fmt(catTotals["_none"]) + '</span>' +
+        '<span class="pct num">' + (catTotal > 0 ? ((catTotals["_none"] / catTotal) * 100).toFixed(0) : 0) + '%</span></div>';
+    }
+
+    var noteHtml = "";
+    INSIGHT_PATTERNS.forEach(function (ins) {
+      var matches = entries.filter(function (e) {
+        return ins.res.some(function (re) { return re.test(e.description); });
+      });
+      if (!matches.length) return;
+      var total = matches.reduce(function (s, e) { return s + e.amount; }, 0);
+      noteHtml += '<div class="insight-note"><div class="ic">' + ins.icon + '</div><div class="t"><b>' + ins.label + '</b>: ' +
+        fmt(total) + ' across ' + matches.length + ' payment' + (matches.length === 1 ? "" : "s") + '.</div></div>';
+    });
+    if (noteHtml) {
+      html += '<div class="insights-subhead">Worth a closer look</div>' + noteHtml;
+    }
+
+    body.innerHTML = html;
   }
 
   initLock();
