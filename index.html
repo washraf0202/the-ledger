@@ -100,6 +100,42 @@
   .entry-del { flex: none; background: none; border: none; color: var(--ink-faint); cursor: pointer; font-size: 15px; padding: 2px 4px; border-radius: 6px; line-height: 1; }
   .entry-del:hover { color: var(--danger); background: var(--danger-soft); }
 
+  .import-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 18px; overflow: hidden; }
+  .import-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px; cursor: pointer; user-select: none; }
+  .import-head h2 { font-size: 16px; font-weight: 600; }
+  .import-head .chev { font-size: 12px; color: var(--ink-faint); transition: transform 0.15s ease; flex: none; }
+  .import-card.open .chev { transform: rotate(90deg); }
+  .import-body { display: none; padding: 0 20px 20px; }
+  .import-card.open .import-body { display: block; }
+  .import-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .import-row select { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 14px; flex: 1; min-width: 140px; }
+  .import-file-btn { background: var(--surface-raised); border: 1px dashed var(--line); color: var(--ink-soft); border-radius: 9px; padding: 9px 14px; font-size: 13.5px; cursor: pointer; flex: 1; min-width: 140px; text-align: center; }
+  .import-file-btn input { display: none; }
+  .import-hint { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+  .import-summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+  .import-stat { flex: 1; min-width: 90px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; text-align: center; }
+  .import-stat .l { font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+  .import-stat .v { font-family: 'Fraunces', Georgia, serif; font-size: 17px; font-weight: 600; margin-top: 3px; }
+  .import-preview { max-height: 420px; overflow-y: auto; border: 1px solid var(--line); border-radius: 11px; margin-top: 10px; }
+  .import-prow { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .import-prow:last-of-type { border-bottom: none; }
+  .import-prow.dup { opacity: 0.5; }
+  .import-prow input[type="checkbox"] { flex: none; }
+  .import-prow .d { flex: 1; min-width: 0; }
+  .import-prow .d .date { font-size: 10.5px; color: var(--ink-faint); }
+  .import-prow .d .desc { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .import-prow .amt { font-weight: 600; flex: none; width: 66px; text-align: right; }
+  .import-prow select { flex: none; width: 92px; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 7px; padding: 5px 6px; font-family: inherit; font-size: 11.5px; }
+  .import-prow .dup-tag { font-size: 10px; color: var(--ink-faint); flex: none; white-space: nowrap; }
+  .import-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .import-actions button { background: var(--accent); color: #fff; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .import-actions button:hover { background: var(--accent-ink); }
+  .import-actions button.secondary { background: var(--surface-raised); color: var(--ink-soft); border: 1px solid var(--line); }
+  .import-actions button:disabled { opacity: 0.5; cursor: default; }
+  .import-msg { font-size: 12.5px; color: var(--ink-soft); margin-top: 10px; }
+  .import-msg.err { color: var(--danger); }
+  .import-msg.ok { color: var(--accent); }
+
   .add-form { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
   .add-form .row { display: flex; gap: 8px; }
   .add-form input, .add-form select { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 14px; width: 100%; }
@@ -195,6 +231,27 @@
     <span class="saved" id="nameSaved">saved</span>
   </div>
 
+  <div class="import-card" id="importCard">
+    <div class="import-head" data-toggle="importCard">
+      <h2>Import bank statement</h2>
+      <span class="chev">&#9656;</span>
+    </div>
+    <div class="import-body" id="importBody">
+      <div class="import-row">
+        <select id="importBank">
+          <option value="auto">Auto-detect</option>
+          <option value="natwest">NatWest</option>
+          <option value="starling">Starling</option>
+          <option value="amex">American Express</option>
+          <option value="santander">Santander</option>
+        </select>
+        <label class="import-file-btn" id="importFileBtn">Choose CSV file&hellip;<input type="file" id="importFile" accept=".csv,text/csv"></label>
+      </div>
+      <div class="import-hint">Works with a CSV export from your bank. Nothing leaves your browser until you choose to import — review and categorise every transaction first.</div>
+      <div id="importResults"></div>
+    </div>
+  </div>
+
   <div class="month-bar">
     <div class="month-nav">
       <button id="prevMonth" aria-label="Previous month">&#8592;</button>
@@ -238,6 +295,7 @@
     loadEntries();
     subscribeRealtime();
     initViewSwitcher();
+    initImport();
   }
 
   function initLock() {
@@ -582,6 +640,279 @@
         })
         .subscribe();
     } catch (e) {}
+  }
+
+  // ======================= BANK STATEMENT IMPORT =======================
+  var CATEGORY_KEYWORDS = [
+    ["food", ["tesco","sainsbury","asda","morrison","aldi","lidl","waitrose","co-op","coop food","costa","starbucks","mcdonald","kfc","burger king","deliveroo","uber eats","just eat","greggs","nando","pizza","restaurant","cafe","caffe","bakery","iceland","farmfoods","pret a manger"]],
+    ["transport", ["uber","tfl","trainline","national rail","transport for london","shell","esso","bp","texaco","applegreen","fuel","petrol","parking","ringgo","justpark","taxi","addison lee","stagecoach","national express","avanti","lner","great western"]],
+    ["bills", ["council tax","thames water","severn trent","united utilities","octopus energy","british gas","edf energy","eon","e.on","scottish power","bulb energy","ovo energy","vodafone","ee limited","three mobile","o2","sky","virgin media","talktalk","bt group","mortgage","rent payment","landlord","insurance","direct debit","council"]],
+    ["shopping", ["amazon","ebay","argos","next retail","asos","ikea","primark","john lewis","boots","superdrug","wilko","b&q","screwfix","wickes","currys","google play","itunes"]],
+    ["fun", ["netflix","spotify","disney","now tv","cinema","odeon","vue","cineworld","steam","playstation","xbox","nintendo","puregym","pure gym","the gym","gym membership","pub","wetherspoon","brewdog"]]
+  ];
+  function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function guessCategory(desc) {
+    var d = (desc || "").toLowerCase();
+    for (var i = 0; i < CATEGORY_KEYWORDS.length; i++) {
+      var cat = CATEGORY_KEYWORDS[i][0], words = CATEGORY_KEYWORDS[i][1];
+      for (var j = 0; j < words.length; j++) {
+        var re = new RegExp("\\b" + escapeRegex(words[j]) + "\\b", "i");
+        if (re.test(d)) return cat;
+      }
+    }
+    return null;
+  }
+
+  function parseCSV(text) {
+    var rows = [];
+    var row = [];
+    var field = "";
+    var inQuotes = false;
+    text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; }
+          else inQuotes = false;
+        } else field += c;
+      } else {
+        if (c === '"') inQuotes = true;
+        else if (c === ",") { row.push(field); field = ""; }
+        else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+        else field += c;
+      }
+    }
+    if (field.length || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r.length === 1 && r[0] !== ""); });
+  }
+
+  function parseMoney(str) {
+    if (str == null) return null;
+    var s = String(str).trim();
+    if (!s) return null;
+    var neg = false;
+    if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+    if (/^-/.test(s)) { neg = true; }
+    s = s.replace(/[£$,()]/g, "").replace(/^-/, "").trim();
+    var n = parseFloat(s);
+    if (!isFinite(n)) return null;
+    return neg ? -n : n;
+  }
+
+  function parseDateFlexible(str) {
+    if (!str) return null;
+    var s = String(str).trim();
+    var m;
+    if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[1] + "-" + m[2] + "-" + m[3];
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) {
+      var dd = +m[1], mm = +m[2], yy = +m[3];
+      if (dd > 12 && mm <= 12) return yy + "-" + pad2(mm) + "-" + pad2(dd);
+      return yy + "-" + pad2(dd) + "-" + pad2(mm); // DD/MM/YYYY assumed (UK)
+    }
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/))) {
+      var dd2 = +m[1], mm2 = +m[2], yy2 = 2000 + (+m[3]);
+      return yy2 + "-" + pad2(dd2) + "-" + pad2(mm2);
+    }
+    if ((m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$/))) {
+      var monthIdx = MONTH_NAMES.findIndex(function (mn) { return mn.toLowerCase().indexOf(m[2].toLowerCase().slice(0, 3)) === 0; });
+      if (monthIdx !== -1) return m[3] + "-" + pad2(monthIdx + 1) + "-" + pad2(+m[1]);
+    }
+    return null;
+  }
+
+  function normHeader(h) { return (h || "").trim().toLowerCase(); }
+
+  var BANK_PRESETS = {
+    natwest: { date: ["date"], desc: ["description"], amount: ["value"], flip: false },
+    starling: { date: ["date"], desc: ["counter party", "reference"], amount: ["amount (gbp)"], flip: false },
+    amex: { date: ["date"], desc: ["description"], amount: ["amount"], flip: true },
+    santander: { date: ["date"], desc: ["description"], amount: ["amount"], flip: false }
+  };
+
+  function findCol(headers, names) {
+    for (var i = 0; i < names.length; i++) {
+      var idx = headers.indexOf(names[i]);
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  }
+
+  function detectColumns(headers) {
+    var dateIdx = -1, descIdx = -1, amountIdx = -1, debitIdx = -1, creditIdx = -1;
+    headers.forEach(function (h, i) {
+      if (dateIdx === -1 && /date/.test(h)) dateIdx = i;
+      if (debitIdx === -1 && /(debit|money ?out|paid ?out)/.test(h)) debitIdx = i;
+      if (creditIdx === -1 && /(credit|money ?in|paid ?in)/.test(h)) creditIdx = i;
+      if (amountIdx === -1 && /(amount|value)/.test(h) && !/balance/.test(h)) amountIdx = i;
+      if (descIdx === -1 && /(description|details|narrative|reference|counter ?party|merchant)/.test(h)) descIdx = i;
+    });
+    return { dateIdx: dateIdx, descIdx: descIdx, amountIdx: amountIdx, debitIdx: debitIdx, creditIdx: creditIdx };
+  }
+
+  function parseStatement(rows, bankKey) {
+    if (!rows.length) return { transactions: [], skippedCredits: 0, skippedUnparsed: 0 };
+    var headers = rows[0].map(normHeader);
+    var dataRows = rows.slice(1);
+    var transactions = [], skippedCredits = 0, skippedUnparsed = 0;
+
+    var preset = bankKey !== "auto" ? BANK_PRESETS[bankKey] : null;
+    var dateIdx, descIdx, amountIdx, flip = false, debitIdx = -1, creditIdx = -1;
+
+    if (preset) {
+      dateIdx = findCol(headers, preset.date);
+      descIdx = findCol(headers, preset.desc);
+      amountIdx = findCol(headers, preset.amount);
+      flip = preset.flip;
+    }
+    if (dateIdx == null || dateIdx === -1 || descIdx == null || descIdx === -1 || amountIdx == null || amountIdx === -1) {
+      var auto = detectColumns(headers);
+      if (dateIdx == null || dateIdx === -1) dateIdx = auto.dateIdx;
+      if (descIdx == null || descIdx === -1) descIdx = auto.descIdx;
+      if (amountIdx == null || amountIdx === -1) { amountIdx = auto.amountIdx; debitIdx = auto.debitIdx; creditIdx = auto.creditIdx; }
+    }
+
+    dataRows.forEach(function (r) {
+      if (!r.length || (r.length === 1 && !r[0])) return;
+      var dateStr = dateIdx !== -1 ? r[dateIdx] : null;
+      var desc = descIdx !== -1 ? r[descIdx] : "";
+      var dateKey = parseDateFlexible(dateStr);
+      var amount = null;
+
+      if (amountIdx !== -1 && amountIdx !== -2) {
+        amount = parseMoney(r[amountIdx]);
+        if (amount != null && flip) amount = -amount;
+      } else if (debitIdx !== -1 || creditIdx !== -1) {
+        var debitVal = debitIdx !== -1 ? parseMoney(r[debitIdx]) : null;
+        var creditVal = creditIdx !== -1 ? parseMoney(r[creditIdx]) : null;
+        if (debitVal != null && debitVal !== 0) amount = -Math.abs(debitVal);
+        else if (creditVal != null && creditVal !== 0) amount = Math.abs(creditVal);
+      }
+
+      if (!dateKey || amount == null) { skippedUnparsed++; return; }
+      if (amount >= 0) { skippedCredits++; return; } // only import spending, not incoming money
+
+      transactions.push({ date: dateKey, description: (desc || "(no description)").trim(), amount: Math.round(Math.abs(amount) * 100) / 100 });
+    });
+
+    transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return { transactions: transactions, skippedCredits: skippedCredits, skippedUnparsed: skippedUnparsed };
+  }
+
+  function existingEntryKeys() {
+    var set = {};
+    entries.forEach(function (e) {
+      set[e.date + "|" + e.description.trim().toLowerCase() + "|" + e.amount.toFixed(2)] = true;
+    });
+    return set;
+  }
+
+  function initImport() {
+    var card = document.getElementById("importCard");
+    document.querySelector('[data-toggle="importCard"]').addEventListener("click", function () {
+      card.classList.toggle("open");
+    });
+
+    var fileInput = document.getElementById("importFile");
+    var resultsEl = document.getElementById("importResults");
+
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var rows = parseCSV(String(reader.result));
+        var bankKey = document.getElementById("importBank").value;
+        var parsed = parseStatement(rows, bankKey);
+        renderPreview(parsed);
+      };
+      reader.onerror = function () {
+        resultsEl.innerHTML = '<div class="import-msg err">Couldn\'t read that file — try again.</div>';
+      };
+      reader.readAsText(file);
+    });
+
+    function renderPreview(parsed) {
+      var existingKeys = existingEntryKeys();
+      var items = parsed.transactions.map(function (t) {
+        var key = t.date + "|" + t.description.trim().toLowerCase() + "|" + t.amount.toFixed(2);
+        return Object.assign({}, t, { isDup: !!existingKeys[key], category: guessCategory(t.description) });
+      });
+
+      if (!items.length) {
+        resultsEl.innerHTML = '<div class="import-msg err">Couldn\'t find any spending transactions in that file' +
+          (parsed.skippedUnparsed ? ' (' + parsed.skippedUnparsed + ' rows had a date/amount we couldn\'t read)' : '') +
+          '. Try choosing the matching bank above, or check the file is a transaction export (not a PDF).</div>';
+        return;
+      }
+
+      var newCount = items.filter(function (i) { return !i.isDup; }).length;
+      var total = items.filter(function (i) { return !i.isDup; }).reduce(function (s, i) { return s + i.amount; }, 0);
+
+      var html = '<div class="import-summary">' +
+        statChip("Found", items.length) +
+        statChip("New", newCount) +
+        statChip("Already added", items.length - newCount) +
+        statChip("Total (new)", fmt(total)) +
+        (parsed.skippedCredits ? statChip("Incoming (skipped)", parsed.skippedCredits) : "") +
+        '</div>';
+
+      html += '<div class="import-preview" id="importPreviewList">' + items.map(function (it, idx) {
+        return '<div class="import-prow' + (it.isDup ? " dup" : "") + '" data-idx="' + idx + '">' +
+          '<input type="checkbox" data-sel="' + idx + '"' + (it.isDup ? "" : " checked") + '>' +
+          '<div class="d"><div class="date">' + it.date + '</div><div class="desc">' + escapeHtml(it.description) + '</div></div>' +
+          '<div class="amt num">' + fmt(it.amount) + '</div>' +
+          '<select data-cat="' + idx + '">' +
+          '<option value="">No category</option>' +
+          CATS.map(function (c) { return '<option value="' + c.id + '"' + (it.category === c.id ? " selected" : "") + '>' + c.label + '</option>'; }).join("") +
+          '</select>' +
+          (it.isDup ? '<span class="dup-tag">already added</span>' : "") +
+          '</div>';
+      }).join("") + '</div>';
+
+      html += '<div class="import-actions">' +
+        '<button type="button" id="importGoBtn">Import selected</button>' +
+        '<button type="button" class="secondary" id="importCancelBtn">Cancel</button>' +
+        '</div><div class="import-msg" id="importMsg"></div>';
+
+      resultsEl.innerHTML = html;
+
+      resultsEl.querySelectorAll("[data-cat]").forEach(function (sel) {
+        sel.addEventListener("change", function () { items[+sel.getAttribute("data-cat")].category = sel.value || null; });
+      });
+      document.getElementById("importCancelBtn").addEventListener("click", function () {
+        resultsEl.innerHTML = "";
+        fileInput.value = "";
+      });
+      document.getElementById("importGoBtn").addEventListener("click", function () {
+        var btn = document.getElementById("importGoBtn");
+        var msgEl = document.getElementById("importMsg");
+        var toInsert = [];
+        resultsEl.querySelectorAll("[data-sel]").forEach(function (chk) {
+          if (chk.checked) {
+            var it = items[+chk.getAttribute("data-sel")];
+            toInsert.push({ date: it.date, description: it.description, amount: it.amount, category: it.category, added_by: myName() || null });
+          }
+        });
+        if (!toInsert.length) { msgEl.textContent = "Nothing selected to import."; msgEl.className = "import-msg err"; return; }
+        btn.disabled = true;
+        msgEl.textContent = "Importing " + toInsert.length + " transactions…";
+        msgEl.className = "import-msg";
+        sb.from("entries").insert(toInsert).then(function (res) {
+          btn.disabled = false;
+          if (res.error) { msgEl.textContent = "Couldn't import — try again."; msgEl.className = "import-msg err"; return; }
+          msgEl.textContent = "Imported " + toInsert.length + " transactions.";
+          msgEl.className = "import-msg ok";
+          fileInput.value = "";
+          loadEntries();
+          setTimeout(function () { resultsEl.innerHTML = ""; }, 2200);
+        });
+      });
+    }
+
+    function statChip(label, val) {
+      return '<div class="import-stat"><div class="l">' + label + '</div><div class="v">' + val + '</div></div>';
+    }
   }
 
   initLock();
