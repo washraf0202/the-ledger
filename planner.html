@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Planner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Figtree:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #efece3;
+    --surface: #ffffff;
+    --surface-raised: #fbf9f4;
+    --ink: #22262b;
+    --ink-soft: #656b63;
+    --ink-faint: #9a9d92;
+    --accent: #1f6e5c;
+    --accent-ink: #0f4538;
+    --accent-soft: #e2efe8;
+    --gold: #a9842f;
+    --gold-soft: #f3ebd4;
+    --line: #ddd6c4;
+    --danger: #a4442f;
+    --danger-soft: #f3e4de;
+    --amber: #a9842f;
+    --amber-soft: #f3ebd4;
+    --shadow: 0 1px 2px rgba(34,38,32,0.06), 0 4px 16px rgba(34,38,32,0.06);
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1a1d1a;--surface:#232722;--surface-raised:#2a2e28;--ink:#eef0e6;--ink-soft:#a3a89b;--ink-faint:#71756b;--accent:#57b79b;--accent-ink:#bfe9d9;--accent-soft:#223129;--gold:#d9b35c;--gold-soft:#332c1b;--line:#383c34;--danger:#d9846f;--danger-soft:#3a2621;--amber:#d9b35c;--amber-soft:#332c1b;--shadow:0 1px 2px rgba(0,0,0,0.3),0 4px 20px rgba(0,0,0,0.35); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body { color: var(--ink); font-family: 'Figtree', system-ui, sans-serif; font-size: 15px; line-height: 1.45; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 80px; }
+  body.embedded .wrap { padding-top: 10px; }
+  h1, h2, h3 { font-family: 'Fraunces', Georgia, serif; margin: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .masthead { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+  .masthead h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  body.embedded .masthead { display: none; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 18px; cursor: pointer; user-select: none; }
+  .card-head h2 { font-size: 16px; font-weight: 600; }
+  .card-head .tot { font-weight: 600; color: var(--gold); flex: none; }
+  .card-head .chev { font-size: 12px; color: var(--ink-faint); transition: transform 0.15s ease; flex: none; }
+  .card.open .chev { transform: rotate(90deg); }
+  .card-body { display: none; padding: 0 18px 18px; }
+  .card.open .card-body { display: block; }
+  .card.static .card-body { display: block; }
+  .card.static .card-head { cursor: default; }
+  .card.static .chev { display: none; }
+
+  .tab-bar { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; -webkit-overflow-scrolling: touch; }
+  .tab-bar button { flex: none; background: var(--surface); border: 1px solid var(--line); color: var(--ink-soft); font-weight: 600; font-size: 13px; padding: 9px 14px; border-radius: 10px; cursor: pointer; }
+  .tab-bar button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .day-bar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 18px; margin-bottom: 14px; }
+  .day-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .day-nav button { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); width: 34px; height: 34px; border-radius: 10px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; }
+  .day-nav button:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .day-nav .day-label { font-size: 17px; font-weight: 600; text-align: center; flex: 1; }
+  .day-nav .day-label small { display: block; font-size: 11px; font-weight: 500; color: var(--ink-soft); font-family: 'Figtree', sans-serif; margin-top: 2px; }
+  .today-btn { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink-soft); font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+  .week-strip { display: flex; gap: 6px; margin-top: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .week-tile { flex: 1; min-width: 40px; background: var(--surface-raised); border: 1px solid var(--line); border-radius: 9px; padding: 7px 4px; text-align: center; cursor: pointer; }
+  .week-tile.current { border-color: var(--accent); background: var(--accent-soft); }
+  .week-tile .dow { font-size: 9.5px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.03em; }
+  .week-tile .dom { font-family: 'Fraunces', Georgia, serif; font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .week-tile .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin: 3px auto 0; visibility: hidden; }
+  .week-tile.has-items .dot { visibility: visible; }
+  .filter-tabs { display: flex; gap: 6px; margin-top: 14px; }
+  .filter-tabs button { flex: 1; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink-soft); font-weight: 600; font-size: 13px; padding: 8px 6px; border-radius: 9px; cursor: pointer; }
+  .filter-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 100px; flex: none; }
+  .badge-waqar { background: #dce7f6; color: #2c547e; }
+  .badge-zahraa { background: #dcefe4; color: #1f6e5c; }
+  .badge-joint { background: #e6e6e2; color: #5b5f57; }
+  @media (prefers-color-scheme: dark) {
+    .badge-waqar { background: #203349; color: #9cc0e8; }
+    .badge-zahraa { background: #1c2f26; color: #7fd1b2; }
+    .badge-joint { background: #33362f; color: #c4c7bc; }
+  }
+
+  .add-form { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .add-form .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .add-form input, .add-form select, .add-form textarea { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 9px 10px; font-family: inherit; font-size: 14px; width: 100%; }
+  .add-form input:focus, .add-form select:focus, .add-form textarea:focus { outline: none; border-color: var(--accent); }
+  .add-form input.time-input { max-width: 90px; }
+  .add-form select { max-width: 150px; flex: none; }
+  .add-form button { background: var(--accent); color: #fff; border: none; border-radius: 9px; padding: 9px 16px; font-weight: 600; font-size: 14px; cursor: pointer; flex: none; }
+  .add-form button:hover { background: var(--accent-ink); }
+  .form-err { font-size: 12px; color: var(--danger); min-height: 14px; }
+
+  .row-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row-item:last-of-type { border-bottom: none; }
+  .row-top { display: flex; align-items: center; gap: 9px; }
+  .tick { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--line); background: var(--surface-raised); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; color: transparent; }
+  .tick.done { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row-label { flex: 1; min-width: 0; font-weight: 500; }
+  .row-label.done-text { text-decoration: line-through; color: var(--ink-faint); }
+  .row-sub { font-size: 11px; color: var(--ink-faint); margin-top: 1px; }
+  .row-time { font-size: 12px; color: var(--ink-soft); flex: none; width: 46px; font-variant-numeric: tabular-nums; }
+  .del-btn { flex: none; background: none; border: none; color: var(--ink-faint); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+  .del-btn:hover, .del-btn.confirm { color: var(--danger); background: var(--danger-soft); }
+
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .pill { background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink-soft); font-size: 12.5px; font-weight: 600; padding: 7px 13px; border-radius: 100px; cursor: pointer; }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tracker-block { margin-top: 16px; }
+  .tracker-block:first-child { margin-top: 0; }
+  .tracker-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .water-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .water-drop { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--surface-raised); cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  .water-drop.filled { background: var(--accent-soft); border-color: var(--accent); }
+  .person-head { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin: 14px 0 6px; }
+  .person-head:first-child { margin-top: 0; }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 10px; }
+  .cal-dow { text-align: center; font-size: 10.5px; color: var(--ink-faint); text-transform: uppercase; padding-bottom: 4px; }
+  .cal-cell { aspect-ratio: 1; border-radius: 9px; background: var(--surface-raised); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-size: 12.5px; position: relative; }
+  .cal-cell.blank { background: none; border: none; cursor: default; }
+  .cal-cell.today { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+  .cal-cell .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); margin-top: 3px; visibility: hidden; }
+  .cal-cell.has-items .dot { visibility: visible; }
+
+  .meal-slot { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .meal-slot:last-of-type { border-bottom: none; }
+  .meal-slot .sl { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .meal-item { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .meal-item .d { flex: 1; min-width: 0; }
+  .meal-add-btn { background: none; border: 1px dashed var(--line); color: var(--ink-faint); font-size: 12.5px; padding: 6px 10px; border-radius: 8px; cursor: pointer; width: 100%; text-align: left; margin-top: 4px; }
+
+  .list-select-row { display: flex; gap: 8px; margin-bottom: 4px; }
+  .list-select-row select { flex: 1; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 8px 10px; font-family: inherit; }
+  .clear-btn { background: none; border: 1px solid var(--line); color: var(--ink-soft); font-size: 12px; font-weight: 600; padding: 8px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
+
+  .nb-pages { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; -webkit-overflow-scrolling: touch; }
+  .nb-page-tab { flex: none; max-width: 140px; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink-soft); font-size: 12.5px; font-weight: 600; padding: 8px 12px; border-radius: 9px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nb-page-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .nb-new-btn { flex: none; background: none; border: 1px dashed var(--line); color: var(--ink-faint); font-size: 12.5px; padding: 8px 12px; border-radius: 9px; cursor: pointer; }
+  .nb-title { width: 100%; background: none; border: none; font-family: 'Fraunces', Georgia, serif; font-size: 19px; font-weight: 600; color: var(--ink); padding: 4px 0; margin-bottom: 8px; }
+  .nb-title:focus { outline: none; }
+  .nb-content { width: 100%; min-height: 240px; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 12px; font-family: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+  .nb-content:focus { outline: none; border-color: var(--accent); }
+  .nb-del { margin-top: 10px; }
+
+  .empty-state { text-align: center; padding: 28px 10px; color: var(--ink-soft); font-style: italic; }
+  .sync-note { text-align: center; font-size: 12px; color: var(--ink-faint); margin-top: 18px; }
+  .sync-note.err { color: var(--danger); }
+
+  #lockOverlay { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
+  .lock-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px 24px; max-width: 320px; width: 100%; text-align: center; }
+  .lock-card h2 { font-size: 19px; margin-bottom: 6px; }
+  .lock-card p { font-size: 13px; color: var(--ink-soft); margin: 0 0 16px; }
+  .lock-card input { width: 100%; text-align: center; font-size: 20px; letter-spacing: 0.08em; background: var(--surface-raised); border: 1px solid var(--line); color: var(--ink); border-radius: 9px; padding: 10px; font-family: inherit; margin-bottom: 10px; }
+  .lock-card input:focus { outline: none; border-color: var(--accent); }
+  .lock-card button { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 9px; padding: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .lock-card button:hover { background: var(--accent-ink); }
+  .lock-card .lock-err { font-size: 12px; color: var(--danger); min-height: 16px; margin-top: 8px; }
+  #app { display: none; }
+</style>
+</head>
+<body>
+<div id="lockOverlay">
+  <div class="lock-card">
+    <h2>📔 The Planner</h2>
+    <p>Enter the group passcode to continue</p>
+    <form id="lockForm">
+      <input id="lockInput" type="password" inputmode="numeric" autocomplete="off" placeholder="Passcode" required>
+      <button type="submit">Unlock</button>
+      <div class="lock-err" id="lockErr"></div>
+    </form>
+  </div>
+</div>
+<div class="wrap" id="app">
+  <div class="masthead"><h1>📔 The Planner</h1></div>
+
+  <div class="filter-tabs" id="filterTabs">
+    <button type="button" data-person="both" class="active">Both</button>
+    <button type="button" data-person="waqar">Waqar</button>
+    <button type="button" data-person="zahraa">Zahraa</button>
+  </div>
+  <div style="height:14px"></div>
+
+  <div class="tab-bar" id="tabBar">
+    <button type="button" data-tab="today" class="active">Today</button>
+    <button type="button" data-tab="calendar">Calendar</button>
+    <button type="button" data-tab="meals">Meals</button>
+    <button type="button" data-tab="groceries">Groceries</button>
+    <button type="button" data-tab="notebook">Notebook</button>
+  </div>
+
+  <!-- TODAY -->
+  <div class="tab-panel active" id="panel-today">
+    <div class="day-bar">
+      <div class="day-nav">
+        <button id="prevDay" aria-label="Previous day">&#8592;</button>
+        <div class="day-label" id="dayLabel">Today<small>&nbsp;</small></div>
+        <button id="nextDay" aria-label="Next day">&#8594;</button>
+      </div>
+      <div class="week-strip" id="weekStrip"></div>
+      <button type="button" class="today-btn" id="jumpToday" style="margin-top:10px;">Jump to today</button>
+    </div>
+
+    <div class="card" id="scheduleCard">
+      <div class="card-head" data-toggle="scheduleCard"><h2>Schedule</h2><span class="chev">&#9656;</span></div>
+      <div class="card-body" id="scheduleBody"></div>
+    </div>
+
+    <div class="card" id="trackersCard">
+      <div class="card-head" data-toggle="trackersCard"><h2>Trackers</h2><span class="chev">&#9656;</span></div>
+      <div class="card-body" id="trackersBody"></div>
+    </div>
+
+    <div class="card" id="skincareCard">
+      <div class="card-head" data-toggle="skincareCard"><h2>Skin &amp; hair</h2><span class="chev">&#9656;</span></div>
+      <div class="card-body" id="skincareBody"></div>
+    </div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="tab-panel" id="panel-calendar">
+    <div class="card static">
+      <div class="card-head"><h2 id="calMonthLabel">Calendar</h2>
+        <span style="display:flex; gap:4px;">
+          <button type="button" id="calPrev" style="background:var(--surface-raised); border:1px solid var(--line); border-radius:8px; width:28px; height:28px; cursor:pointer;">&#8592;</button>
+          <button type="button" id="calNext" style="background:var(--surface-raised); border:1px solid var(--line); border-radius:8px; width:28px; height:28px; cursor:pointer;">&#8594;</button>
+        </span>
+      </div>
+      <div class="card-body" id="calBody"></div>
+    </div>
+  </div>
+
+  <!-- MEALS -->
+  <div class="tab-panel" id="panel-meals">
+    <div class="day-bar">
+      <div class="day-nav">
+        <button id="prevMealDay" aria-label="Previous day">&#8592;</button>
+        <div class="day-label" id="mealDayLabel">Today<small>&nbsp;</small></div>
+        <button id="nextMealDay" aria-label="Next day">&#8594;</button>
+      </div>
+      <div class="week-strip" id="mealWeekStrip"></div>
+    </div>
+    <div class="card static">
+      <div class="card-head"><h2>Meal plan</h2></div>
+      <div class="card-body" id="mealsBody"></div>
+    </div>
+  </div>
+
+  <!-- GROCERIES -->
+  <div class="tab-panel" id="panel-groceries">
+    <div class="card static">
+      <div class="card-head"><h2>Groceries</h2></div>
+      <div class="card-body" id="groceriesBody"></div>
+    </div>
+  </div>
+
+  <!-- NOTEBOOK -->
+  <div class="tab-panel" id="panel-notebook">
+    <div class="card static">
+      <div class="card-head"><h2>Notebook</h2></div>
+      <div class="card-body" id="notebookBody"></div>
+    </div>
+  </div>
+
+  <div class="sync-note" id="syncNote"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var SUPABASE_URL = "https://hqpivwssvyebairhzcou.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_CeIRYG6fG0C14uXoYykAbg_hBXSgQr9";
+  var PASSCODE_HASH = "65956c853f2004feac38894fe8ed6a047126f326cb8312e56acb9839633c296b";
+  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function sha256Hex(text) {
+    var enc = new TextEncoder().encode(text);
+    return crypto.subtle.digest("SHA-256", enc).then(function (buf) {
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    });
+  }
+
+  var PERSON_LABEL = { waqar: "Waqar", zahraa: "Zahraa", joint: "Joint" };
+  var CURRENCY = "£";
+  var MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var DOW_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function todayKey() { var d = new Date(); return dateKey(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function dateKey(y, m, d) { return y + "-" + pad2(m + 1) + "-" + pad2(d); }
+  function parseKey(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(key, n) { var d = parseKey(key); d.setDate(d.getDate() + n); return dateKey(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function dayLabelLong(key) {
+    var d = parseKey(key);
+    return DOW_FULL[d.getDay()] + ", " + d.getDate() + " " + MONTH_SHORT[d.getMonth()];
+  }
+  var DOW_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var MONTH_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function startOfWeek(key) {
+    var d = parseKey(key);
+    var dow = (d.getDay() + 6) % 7; // Monday = 0
+    d.setDate(d.getDate() - dow);
+    return dateKey(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function fmtMoney(n) { return CURRENCY + (Number(n) || 0).toFixed(2); }
+
+  // ---- state ----
+  var dbReady = false, dbError = null;
+  var filterPerson = "both";
+  var currentTab = "today";
+  var todayDay = todayKey();
+  var viewDay = todayDay;
+  var viewMealDay = todayDay;
+  var calMonth = { y: parseKey(todayDay).getFullYear(), m: parseKey(todayDay).getMonth() };
+  var openEditPanel = null;
+  var editingField = false, pendingRefresh = false;
+  var currentGroceryList = "Groceries";
+  var currentNotebookId = null;
+
+  var scheduleItems = [], habits = [], habitLogs = [], dayTrackers = [], skincareSteps = [], skincareLogs = [], meals = [], groceryItems = [], notebookPages = [];
+
+  function startApp() {
+    document.getElementById("lockOverlay").style.display = "none";
+    document.getElementById("app").style.display = "block";
+    bindStaticEvents();
+    loadAll();
+    subscribeRealtime();
+    initEmbed();
+  }
+
+  function initLock() {
+    var unlocked = false;
+    try { unlocked = localStorage.getItem("ledger_unlocked") === "yes"; } catch (e) {}
+    if (unlocked) { startApp(); return; }
+    var form = document.getElementById("lockForm");
+    var input = document.getElementById("lockInput");
+    var err = document.getElementById("lockErr");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      err.textContent = "";
+      sha256Hex(input.value).then(function (hash) {
+        if (hash === PASSCODE_HASH) {
+          try { localStorage.setItem("ledger_unlocked", "yes"); } catch (e) {}
+          startApp();
+        } else {
+          err.textContent = "Wrong passcode — try again.";
+          input.value = "";
+          input.focus();
+        }
+      });
+    });
+  }
+
+  function initEmbed() {
+    if (window.parent === window) return;
+    document.body.classList.add("embedded");
+    function reportHeight() {
+      try { parent.postMessage({ type: "view-height", height: document.documentElement.scrollHeight }, "*"); } catch (e) {}
+    }
+    try { new ResizeObserver(reportHeight).observe(document.body); } catch (e) {}
+    reportHeight();
+    setTimeout(reportHeight, 300);
+  }
+
+  function setSyncNote(text, isErr) {
+    var el = document.getElementById("syncNote");
+    el.textContent = text || "";
+    el.className = "sync-note" + (isErr ? " err" : "");
+  }
+
+  var TABLES = ["schedule_items", "habits", "habit_logs", "day_trackers", "skincare_steps", "skincare_logs", "meals", "grocery_items", "notebook_pages"];
+  function loadAll() {
+    Promise.all(TABLES.map(function (t) { return sb.from(t).select("*"); })).then(function (results) {
+      var err = results.filter(function (r) { return r.error; })[0];
+      if (err) { dbError = err.error; setSyncNote("Can't reach the shared planner right now.", true); return; }
+      dbReady = true;
+      scheduleItems = results[0].data || [];
+      habits = results[1].data || [];
+      habitLogs = results[2].data || [];
+      dayTrackers = results[3].data || [];
+      skincareSteps = results[4].data || [];
+      skincareLogs = results[5].data || [];
+      meals = results[6].data || [];
+      groceryItems = results[7].data || [];
+      notebookPages = results[8].data || [];
+      setSyncNote("");
+      if (!currentNotebookId && notebookPages.length) currentNotebookId = notebookPages[0].id;
+      renderAll();
+    });
+  }
+  var loadSeq = 0;
+  function reload(renderFn) {
+    var seq = ++loadSeq;
+    return loadAllPromise().then(function () { if (seq === loadSeq) renderFn(); });
+  }
+  function loadAllPromise() {
+    return Promise.all(TABLES.map(function (t) { return sb.from(t).select("*"); })).then(function (results) {
+      if (results.some(function (r) { return r.error; })) return;
+      dbReady = true;
+      scheduleItems = results[0].data || [];
+      habits = results[1].data || [];
+      habitLogs = results[2].data || [];
+      dayTrackers = results[3].data || [];
+      skincareSteps = results[4].data || [];
+      skincareLogs = results[5].data || [];
+      meals = results[6].data || [];
+      groceryItems = results[7].data || [];
+      notebookPages = results[8].data || [];
+    });
+  }
+
+  function subscribeRealtime() {
+    try {
+      var ch = sb.channel("planner-changes");
+      TABLES.forEach(function (t) {
+        ch.on("postgres_changes", { event: "*", schema: "public", table: t }, function () {
+          if (editingField) { pendingRefresh = true; return; }
+          reload(renderAll);
+        });
+      });
+      ch.subscribe();
+    } catch (e) {}
+  }
+  document.addEventListener("focusin", function (ev) {
+    if (ev.target.matches && ev.target.matches("input.live-field, textarea.live-field")) editingField = true;
+  });
+  document.addEventListener("focusout", function (ev) {
+    if (ev.target.matches && ev.target.matches("input.live-field, textarea.live-field")) {
+      editingField = false;
+      if (pendingRefresh) { pendingRefresh = false; reload(renderAll); }
+    }
+  });
+
+  function matchesPerson(p) { return filterPerson === "both" || p === filterPerson || p === "joint"; }
+
+  function renderAll() {
+    renderTodayTab();
+    renderCalendarTab();
+    renderMealsTab();
+    renderGroceriesTab();
+    renderNotebookTab();
+  }
+
+  // ---- static wiring ----
+  function bindStaticEvents() {
+    document.getElementById("filterTabs").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        filterPerson = b.getAttribute("data-person");
+        document.querySelectorAll("#filterTabs button").forEach(function (x) { x.classList.toggle("active", x === b); });
+        renderAll();
+      });
+    });
+    document.getElementById("tabBar").querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        currentTab = b.getAttribute("data-tab");
+        document.querySelectorAll("#tabBar button").forEach(function (x) { x.classList.toggle("active", x === b); });
+        document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.remove("active"); });
+        document.getElementById("panel-" + currentTab).classList.add("active");
+        setTimeout(initEmbed, 50);
+      });
+    });
+    ["scheduleCard", "trackersCard", "skincareCard"].forEach(function (id) {
+      document.querySelector('[data-toggle="' + id + '"]').addEventListener("click", function () {
+        document.getElementById(id).classList.toggle("open");
+      });
+    });
+    document.getElementById("scheduleCard").classList.add("open");
+    document.getElementById("trackersCard").classList.add("open");
+
+    document.getElementById("prevDay").addEventListener("click", function () { viewDay = addDays(viewDay, -1); renderTodayTab(); });
+    document.getElementById("nextDay").addEventListener("click", function () { viewDay = addDays(viewDay, 1); renderTodayTab(); });
+    document.getElementById("jumpToday").addEventListener("click", function () { viewDay = todayKey(); renderTodayTab(); });
+
+    document.getElementById("prevMealDay").addEventListener("click", function () { viewMealDay = addDays(viewMealDay, -1); renderMealsTab(); });
+    document.getElementById("nextMealDay").addEventListener("click", function () { viewMealDay = addDays(viewMealDay, 1); renderMealsTab(); });
+
+    document.getElementById("calPrev").addEventListener("click", function () {
+      calMonth.m -= 1; if (calMonth.m < 0) { calMonth.m = 11; calMonth.y -= 1; }
+      renderCalendarTab();
+    });
+    document.getElementById("calNext").addEventListener("click", function () {
+      calMonth.m += 1; if (calMonth.m > 11) { calMonth.m = 0; calMonth.y += 1; }
+      renderCalendarTab();
+    });
+  }
+
+  // ======================= TODAY TAB =======================
+  function renderTodayTab() {
+    document.getElementById("dayLabel").innerHTML = (viewDay === todayDay ? "Today" : dayLabelLong(viewDay)) + "<small>" + dayLabelLong(viewDay) + "</small>";
+    renderWeekStrip("weekStrip", viewDay, function (k) { viewDay = k; renderTodayTab(); }, scheduleDaysWithItems());
+    renderSchedule();
+    renderTrackers();
+    renderSkincare();
+  }
+
+  function scheduleDaysWithItems() {
+    var set = {};
+    scheduleItems.forEach(function (i) { set[i.date] = true; });
+    return set;
+  }
+
+  function renderWeekStrip(elId, anchorKey, onPick, hasItemsSet) {
+    var start = startOfWeek(anchorKey);
+    var html = "";
+    for (var i = 0; i < 7; i++) {
+      var k = addDays(start, i);
+      var d = parseKey(k);
+      var isCurrent = k === anchorKey;
+      var hasItems = hasItemsSet && hasItemsSet[k];
+      html += '<div class="week-tile' + (isCurrent ? " current" : "") + (hasItems ? " has-items" : "") + '" data-day="' + k + '">' +
+        '<div class="dow">' + DOW_NAMES[d.getDay()] + '</div><div class="dom num">' + d.getDate() + '</div><div class="dot"></div></div>';
+    }
+    var el = document.getElementById(elId);
+    el.innerHTML = html;
+    el.querySelectorAll(".week-tile").forEach(function (t) {
+      t.addEventListener("click", function () { onPick(t.getAttribute("data-day")); });
+    });
+  }
+
+  // ---- schedule ----
+  function renderSchedule() {
+    var items = scheduleItems.filter(function (i) { return i.date === viewDay && matchesPerson(i.person); })
+      .sort(function (a, b) { return (a.time || "99:99").localeCompare(b.time || "99:99"); });
+    var html = "";
+    if (!items.length) html += '<div class="empty-state">Nothing scheduled yet.</div>';
+    items.forEach(function (it) { html += scheduleRow(it); });
+    html += '<form class="add-form" id="addScheduleForm">' +
+      '<div class="row"><input type="time" name="time" class="time-input"><input type="text" name="label" placeholder="What&#39;s happening?" maxlength="120" required>' +
+      '<select name="person"><option value="joint" selected>Joint</option><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option></select></div>' +
+      '<div class="row"><button type="submit">Add</button></div><div class="form-err"></div></form>';
+    var body = document.getElementById("scheduleBody");
+    body.innerHTML = html;
+
+    body.querySelectorAll("[data-tick-sched]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var id = t.getAttribute("data-tick-sched");
+        var cur = t.classList.contains("done");
+        sb.from("schedule_items").update({ done: !cur }).eq("id", id).then(function () { reload(renderTodayTab); });
+      });
+    });
+    body.querySelectorAll("[data-del-sched]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn, function () { sb.from("schedule_items").delete().eq("id", btn.getAttribute("data-del-sched")).then(function () { reload(renderTodayTab); }); }); });
+    });
+
+    var form = document.getElementById("addScheduleForm");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var label = form.label.value.trim();
+      var errEl = form.querySelector(".form-err");
+      if (!label) { errEl.textContent = "Add a short description."; return; }
+      sb.from("schedule_items").insert({ date: viewDay, time: form.time.value || null, label: label, person: form.person.value, done: false })
+        .then(function (res) { if (res.error) { errEl.textContent = "Couldn't save — try again."; return; } form.reset(); reload(renderTodayTab); });
+    });
+  }
+  function scheduleRow(it) {
+    return '<div class="row-item"><div class="row-top">' +
+      '<div class="tick' + (it.done ? " done" : "") + '" data-tick-sched="' + it.id + '">&#10003;</div>' +
+      '<div class="row-time">' + (it.time ? it.time : "") + '</div>' +
+      '<div class="row-label' + (it.done ? " done-text" : "") + '">' + escapeHtml(it.label) +
+      '<div class="row-sub">' + personBadge(it.person) + '</div></div>' +
+      '<button class="del-btn" data-del-sched="' + it.id + '">&#10005;</button>' +
+      '</div></div>';
+  }
+
+  // ---- trackers (habits, water, mood, energy) ----
+  function renderTrackers() {
+    var people = filterPerson === "both" ? ["waqar", "zahraa"] : [filterPerson];
+    var html = "";
+
+    html += '<div class="tracker-block"><div class="tracker-label">Habits</div>';
+    var hs = habits.filter(function (h) { return !h.archived && matchesPerson(h.person); }).sort(function (a, b) { return a.sort_order - b.sort_order; });
+    if (!hs.length) html += '<div class="empty-state">No habits yet — add one below.</div>';
+    hs.forEach(function (h) {
+      var log = habitLogs.filter(function (l) { return l.habit_id === h.id && l.date === viewDay; })[0];
+      var done = log ? log.done : false;
+      html += '<div class="row-item"><div class="row-top">' +
+        '<div class="tick' + (done ? " done" : "") + '" data-tick-habit="' + h.id + '" data-log-id="' + (log ? log.id : "") + '">&#10003;</div>' +
+        '<div class="row-label' + (done ? " done-text" : "") + '">' + escapeHtml(h.label) + '<div class="row-sub">' + personBadge(h.person) + '</div></div>' +
+        '<button class="del-btn" data-del-habit="' + h.id + '">&#10005;</button></div></div>';
+    });
+    html += '<form class="add-form" id="addHabitForm"><div class="row"><input type="text" name="label" placeholder="e.g. Vitamin D, Read a book" maxlength="60" required>' +
+      '<select name="person"><option value="joint" selected>Joint</option><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option></select></div>' +
+      '<div class="row"><button type="submit">Add habit</button></div><div class="form-err"></div></form></div>';
+
+    people.forEach(function (p) {
+      var dt = dayTrackers.filter(function (d) { return d.date === viewDay && d.person === p; })[0];
+      var water = dt ? dt.water_count : 0;
+      var goal = dt ? dt.water_goal : 8;
+      var mood = dt ? dt.mood : null;
+      var energy = dt ? dt.energy : null;
+      if (filterPerson === "both") html += '<div class="person-head">' + PERSON_LABEL[p] + '</div>';
+
+      html += '<div class="tracker-block"><div class="tracker-label">Water<span>' + water + ' of ' + goal + ' glasses</span></div><div class="water-row" data-water-person="' + p + '">';
+      for (var i = 0; i < goal; i++) html += '<div class="water-drop' + (i < water ? " filled" : "") + '" data-glass="' + (i + 1) + '">&#128167;</div>';
+      html += '</div></div>';
+
+      html += '<div class="tracker-block"><div class="tracker-label">Mood</div><div class="pill-row" data-mood-person="' + p + '">' +
+        ["Heavy","Low","Okay","Good","Bright"].map(function (m) { return '<div class="pill' + (mood === m ? " active" : "") + '" data-mood-val="' + m + '">' + m + '</div>'; }).join("") + '</div></div>';
+
+      html += '<div class="tracker-block"><div class="tracker-label">Energy</div><div class="pill-row" data-energy-person="' + p + '">' +
+        [1,2,3,4,5].map(function (n) { return '<div class="pill' + (energy === n ? " active" : "") + '" data-energy-val="' + n + '">' + n + '</div>'; }).join("") + '</div></div>';
+    });
+
+    var body = document.getElementById("trackersBody");
+    body.innerHTML = html;
+
+    body.querySelectorAll("[data-tick-habit]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var habitId = t.getAttribute("data-tick-habit");
+        var logId = t.getAttribute("data-log-id");
+        var cur = t.classList.contains("done");
+        if (logId) {
+          sb.from("habit_logs").update({ done: !cur }).eq("id", logId).then(function () { reload(renderTodayTab); });
+        } else {
+          sb.from("habit_logs").insert({ habit_id: habitId, date: viewDay, done: true }).then(function () { reload(renderTodayTab); });
+        }
+      });
+    });
+    body.querySelectorAll("[data-del-habit]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn, function () { sb.from("habits").delete().eq("id", btn.getAttribute("data-del-habit")).then(function () { reload(renderTodayTab); }); }); });
+    });
+    var hf = document.getElementById("addHabitForm");
+    hf.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var label = hf.label.value.trim();
+      var errEl = hf.querySelector(".form-err");
+      if (!label) { errEl.textContent = "Add a label."; return; }
+      sb.from("habits").insert({ label: label, person: hf.person.value }).then(function (res) { if (res.error) { errEl.textContent = "Couldn't save."; return; } hf.reset(); reload(renderTodayTab); });
+    });
+
+    body.querySelectorAll("[data-water-person]").forEach(function (row) {
+      var person = row.getAttribute("data-water-person");
+      row.querySelectorAll(".water-drop").forEach(function (drop) {
+        drop.addEventListener("click", function () {
+          var n = parseInt(drop.getAttribute("data-glass"), 10);
+          var dt = dayTrackers.filter(function (d) { return d.date === viewDay && d.person === person; })[0];
+          var newCount = (dt && dt.water_count === n) ? n - 1 : n;
+          upsertDayTracker(person, { water_count: newCount });
+        });
+      });
+    });
+    body.querySelectorAll("[data-mood-person]").forEach(function (row) {
+      var person = row.getAttribute("data-mood-person");
+      row.querySelectorAll(".pill").forEach(function (p) {
+        p.addEventListener("click", function () { upsertDayTracker(person, { mood: p.getAttribute("data-mood-val") }); });
+      });
+    });
+    body.querySelectorAll("[data-energy-person]").forEach(function (row) {
+      var person = row.getAttribute("data-energy-person");
+      row.querySelectorAll(".pill").forEach(function (p) {
+        p.addEventListener("click", function () { upsertDayTracker(person, { energy: parseInt(p.getAttribute("data-energy-val"), 10) }); });
+      });
+    });
+  }
+  function upsertDayTracker(person, patch) {
+    var dt = dayTrackers.filter(function (d) { return d.date === viewDay && d.person === person; })[0];
+    var fields = Object.assign({ date: viewDay, person: person }, patch);
+    if (dt) {
+      sb.from("day_trackers").update(patch).eq("id", dt.id).then(function () { reload(renderTodayTab); });
+    } else {
+      sb.from("day_trackers").upsert(fields, { onConflict: "date,person" }).then(function () { reload(renderTodayTab); });
+    }
+  }
+
+  // ---- skincare ----
+  function renderSkincare() {
+    var html = "";
+    ["am", "pm"].forEach(function (period) {
+      var steps = skincareSteps.filter(function (s) { return !s.archived && s.period === period && matchesPerson(s.person); }).sort(function (a, b) { return a.sort_order - b.sort_order; });
+      html += '<div class="tracker-block"><div class="tracker-label">' + (period === "am" ? "Morning" : "Night") + '</div>';
+      if (!steps.length) html += '<div class="empty-state">No steps yet.</div>';
+      steps.forEach(function (s) {
+        var log = skincareLogs.filter(function (l) { return l.step_id === s.id && l.date === viewDay; })[0];
+        var done = log ? log.done : false;
+        html += '<div class="row-item"><div class="row-top">' +
+          '<div class="tick' + (done ? " done" : "") + '" data-tick-skin="' + s.id + '" data-log-id="' + (log ? log.id : "") + '">&#10003;</div>' +
+          '<div class="row-label' + (done ? " done-text" : "") + '">' + escapeHtml(s.label) + (s.note ? '<div class="row-sub">' + escapeHtml(s.note) + '</div>' : '') + '</div>' +
+          '<button class="del-btn" data-del-skin="' + s.id + '">&#10005;</button></div></div>';
+      });
+      html += '<form class="add-form" data-add-skin="' + period + '"><div class="row"><input type="text" name="label" placeholder="Step (e.g. Cleanser)" maxlength="60" required>' +
+        '<input type="text" name="note" placeholder="Note (optional)" maxlength="60"></div><div class="row"><button type="submit">Add step</button></div><div class="form-err"></div></form></div>';
+    });
+    var body = document.getElementById("skincareBody");
+    body.innerHTML = html;
+
+    body.querySelectorAll("[data-tick-skin]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var stepId = t.getAttribute("data-tick-skin");
+        var logId = t.getAttribute("data-log-id");
+        var cur = t.classList.contains("done");
+        if (logId) sb.from("skincare_logs").update({ done: !cur }).eq("id", logId).then(function () { reload(renderTodayTab); });
+        else sb.from("skincare_logs").insert({ step_id: stepId, date: viewDay, done: true }).then(function () { reload(renderTodayTab); });
+      });
+    });
+    body.querySelectorAll("[data-del-skin]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn, function () { sb.from("skincare_steps").delete().eq("id", btn.getAttribute("data-del-skin")).then(function () { reload(renderTodayTab); }); }); });
+    });
+    body.querySelectorAll("[data-add-skin]").forEach(function (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var label = form.label.value.trim();
+        var errEl = form.querySelector(".form-err");
+        if (!label) { errEl.textContent = "Add a step name."; return; }
+        var period = form.getAttribute("data-add-skin");
+        sb.from("skincare_steps").insert({ period: period, label: label, note: form.note.value.trim() || null, person: filterPerson === "both" ? "joint" : filterPerson })
+          .then(function (res) { if (res.error) { errEl.textContent = "Couldn't save."; return; } form.reset(); reload(renderTodayTab); });
+      });
+    });
+  }
+
+  function personBadge(person) { return '<span class="badge badge-' + person + '">' + (PERSON_LABEL[person] || person) + '</span>'; }
+  function confirmDelete(btn, onConfirm) {
+    if (btn.classList.contains("confirm")) { onConfirm(); return; }
+    btn.classList.add("confirm");
+    btn.textContent = "Delete?";
+    setTimeout(function () { btn.classList.remove("confirm"); btn.textContent = "✕"; }, 2500);
+  }
+
+  // ======================= CALENDAR TAB =======================
+  function renderCalendarTab() {
+    document.getElementById("calMonthLabel").textContent = MONTH_NAMES[calMonth.m] + " " + calMonth.y;
+    var firstOfMonth = new Date(calMonth.y, calMonth.m, 1);
+    var startDow = (firstOfMonth.getDay() + 6) % 7; // Monday=0
+    var daysInMonth = new Date(calMonth.y, calMonth.m + 1, 0).getDate();
+    var itemDays = {};
+    scheduleItems.forEach(function (i) { if (matchesPerson(i.person)) itemDays[i.date] = true; });
+    meals.forEach(function (i) { if (matchesPerson(i.person)) itemDays[i.date] = true; });
+
+    var html = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(function (d) { return '<div class="cal-dow">' + d + '</div>'; }).join("");
+    for (var i = 0; i < startDow; i++) html += '<div class="cal-cell blank"></div>';
+    for (var d = 1; d <= daysInMonth; d++) {
+      var key = dateKey(calMonth.y, calMonth.m, d);
+      var isToday = key === todayDay;
+      var has = itemDays[key];
+      html += '<div class="cal-cell' + (isToday ? " today" : "") + (has ? " has-items" : "") + '" data-day="' + key + '">' + d + '<div class="dot"></div></div>';
+    }
+    var body = document.getElementById("calBody");
+    body.innerHTML = '<div class="cal-grid">' + html + '</div>';
+    body.querySelectorAll(".cal-cell[data-day]").forEach(function (c) {
+      c.addEventListener("click", function () {
+        viewDay = c.getAttribute("data-day");
+        currentTab = "today";
+        document.querySelectorAll("#tabBar button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === "today"); });
+        document.querySelectorAll(".tab-panel").forEach(function (p) { p.classList.remove("active"); });
+        document.getElementById("panel-today").classList.add("active");
+        renderTodayTab();
+      });
+    });
+  }
+
+  // ======================= MEALS TAB =======================
+  function renderMealsTab() {
+    document.getElementById("mealDayLabel").innerHTML = (viewMealDay === todayDay ? "Today" : dayLabelLong(viewMealDay)) + "<small>" + dayLabelLong(viewMealDay) + "</small>";
+    var mealDays = {};
+    meals.forEach(function (m) { mealDays[m.date] = true; });
+    renderWeekStrip("mealWeekStrip", viewMealDay, function (k) { viewMealDay = k; renderMealsTab(); }, mealDays);
+
+    var slots = ["breakfast", "lunch", "dinner", "snack"];
+    var SLOT_LABEL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+    var html = "";
+    slots.forEach(function (slot) {
+      var items = meals.filter(function (m) { return m.date === viewMealDay && m.slot === slot && matchesPerson(m.person); });
+      html += '<div class="meal-slot"><div class="sl">' + SLOT_LABEL[slot] + '</div>';
+      items.forEach(function (m) {
+        html += '<div class="meal-item"><div class="d">' + escapeHtml(m.description) + ' ' + personBadge(m.person) + '</div><button class="del-btn" data-del-meal="' + m.id + '">&#10005;</button></div>';
+      });
+      html += '<button type="button" class="meal-add-btn" data-add-meal="' + slot + '">+ Add ' + SLOT_LABEL[slot].toLowerCase() + '</button>' +
+        '<form class="add-form" data-meal-form="' + slot + '" style="display:none; margin-top:8px; padding-top:0; border:none;">' +
+        '<div class="row"><input type="text" name="description" placeholder="What\'s for ' + SLOT_LABEL[slot].toLowerCase() + '?" maxlength="120" required>' +
+        '<select name="person"><option value="joint" selected>Joint</option><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option></select></div>' +
+        '<div class="row"><button type="submit">Save</button></div><div class="form-err"></div></form></div>';
+    });
+    var body = document.getElementById("mealsBody");
+    body.innerHTML = html;
+
+    body.querySelectorAll("[data-del-meal]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn, function () { sb.from("meals").delete().eq("id", btn.getAttribute("data-del-meal")).then(function () { reload(renderMealsTab); }); }); });
+    });
+    body.querySelectorAll("[data-add-meal]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var slot = btn.getAttribute("data-add-meal");
+        var form = body.querySelector('[data-meal-form="' + slot + '"]');
+        form.style.display = form.style.display === "none" ? "grid" : "none";
+        if (form.style.display === "grid") form.querySelector("input").focus();
+      });
+    });
+    body.querySelectorAll("[data-meal-form]").forEach(function (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var desc = form.description.value.trim();
+        var errEl = form.querySelector(".form-err");
+        if (!desc) { errEl.textContent = "Add a description."; return; }
+        sb.from("meals").insert({ date: viewMealDay, slot: form.getAttribute("data-meal-form"), description: desc, person: form.person.value })
+          .then(function (res) { if (res.error) { errEl.textContent = "Couldn't save."; return; } reload(renderMealsTab); });
+      });
+    });
+  }
+
+  // ======================= GROCERIES TAB =======================
+  function renderGroceriesTab() {
+    var listNames = Array.from(new Set(groceryItems.map(function (g) { return g.list_name; })));
+    if (!listNames.length) listNames = ["Groceries"];
+    if (listNames.indexOf(currentGroceryList) === -1) currentGroceryList = listNames[0];
+
+    var items = groceryItems.filter(function (g) { return g.list_name === currentGroceryList; }).sort(function (a, b) { return a.sort_order - b.sort_order; });
+    var html = '<div class="list-select-row"><select id="grocerySelect">' +
+      listNames.map(function (n) { return '<option value="' + escapeHtml(n) + '"' + (n === currentGroceryList ? " selected" : "") + '>' + escapeHtml(n) + '</option>'; }).join("") +
+      '</select><button type="button" class="clear-btn" id="newListBtn">+ New list</button>' +
+      '<button type="button" class="clear-btn" id="clearTickedBtn">Clear ticked</button></div>';
+
+    if (!items.length) html += '<div class="empty-state">Nothing on this list yet.</div>';
+    items.forEach(function (it) {
+      html += '<div class="row-item"><div class="row-top">' +
+        '<div class="tick' + (it.done ? " done" : "") + '" data-tick-grocery="' + it.id + '">&#10003;</div>' +
+        '<div class="row-label' + (it.done ? " done-text" : "") + '">' + escapeHtml(it.label) + '</div>' +
+        '<button class="del-btn" data-del-grocery="' + it.id + '">&#10005;</button></div></div>';
+    });
+    html += '<form class="add-form" id="addGroceryForm"><div class="row"><input type="text" name="label" placeholder="Add an item" maxlength="80" required></div>' +
+      '<div class="row"><button type="submit">Add</button></div><div class="form-err"></div></form>';
+
+    var body = document.getElementById("groceriesBody");
+    body.innerHTML = html;
+
+    document.getElementById("grocerySelect").addEventListener("change", function (ev) { currentGroceryList = ev.target.value; renderGroceriesTab(); });
+    document.getElementById("newListBtn").addEventListener("click", function () {
+      var name = prompt("Name for the new list:");
+      if (name && name.trim()) { currentGroceryList = name.trim(); renderGroceriesTab(); }
+    });
+    document.getElementById("clearTickedBtn").addEventListener("click", function () {
+      var ids = items.filter(function (i) { return i.done; }).map(function (i) { return i.id; });
+      if (!ids.length) return;
+      sb.from("grocery_items").delete().in("id", ids).then(function () { reload(renderGroceriesTab); });
+    });
+    body.querySelectorAll("[data-tick-grocery]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var cur = t.classList.contains("done");
+        sb.from("grocery_items").update({ done: !cur }).eq("id", t.getAttribute("data-tick-grocery")).then(function () { reload(renderGroceriesTab); });
+      });
+    });
+    body.querySelectorAll("[data-del-grocery]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmDelete(btn, function () { sb.from("grocery_items").delete().eq("id", btn.getAttribute("data-del-grocery")).then(function () { reload(renderGroceriesTab); }); }); });
+    });
+    var gf = document.getElementById("addGroceryForm");
+    gf.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var label = gf.label.value.trim();
+      var errEl = gf.querySelector(".form-err");
+      if (!label) { errEl.textContent = "Add an item."; return; }
+      sb.from("grocery_items").insert({ list_name: currentGroceryList, label: label }).then(function (res) { if (res.error) { errEl.textContent = "Couldn't save."; return; } gf.reset(); reload(renderGroceriesTab); });
+    });
+  }
+
+  // ======================= NOTEBOOK TAB =======================
+  function renderNotebookTab() {
+    var body = document.getElementById("notebookBody");
+    if (!notebookPages.length) {
+      body.innerHTML = '<div class="empty-state">No pages yet.</div><button type="button" class="meal-add-btn" id="nbFirstPage">+ New page</button>';
+      document.getElementById("nbFirstPage").addEventListener("click", createNotebookPage);
+      return;
+    }
+    if (!currentNotebookId || !notebookPages.some(function (p) { return p.id === currentNotebookId; })) currentNotebookId = notebookPages[0].id;
+    var page = notebookPages.filter(function (p) { return p.id === currentNotebookId; })[0];
+
+    var html = '<div class="nb-pages">' + notebookPages.map(function (p) {
+      return '<div class="nb-page-tab' + (p.id === currentNotebookId ? " active" : "") + '" data-nb-page="' + p.id + '">' + escapeHtml(p.title || "Untitled") + '</div>';
+    }).join("") + '<div class="nb-new-btn" id="nbNewBtn">+ New</div></div>';
+
+    html += '<input type="text" class="nb-title live-field" id="nbTitle" value="' + escapeHtml(page.title) + '" placeholder="Title">';
+    html += '<textarea class="nb-content live-field" id="nbContent" placeholder="Write anything...">' + escapeHtml(page.content) + '</textarea>';
+    html += '<button type="button" class="del-btn nb-del" id="nbDelBtn">Delete this page</button>';
+
+    body.innerHTML = html;
+    body.querySelectorAll("[data-nb-page]").forEach(function (t) {
+      t.addEventListener("click", function () { currentNotebookId = t.getAttribute("data-nb-page"); renderNotebookTab(); });
+    });
+    document.getElementById("nbNewBtn").addEventListener("click", createNotebookPage);
+    document.getElementById("nbDelBtn").addEventListener("click", function (btn2) {
+      confirmDelete(document.getElementById("nbDelBtn"), function () {
+        sb.from("notebook_pages").delete().eq("id", currentNotebookId).then(function () { currentNotebookId = null; reload(renderNotebookTab); });
+      });
+    });
+    var titleEl = document.getElementById("nbTitle");
+    var contentEl = document.getElementById("nbContent");
+    titleEl.addEventListener("blur", function () { saveNotebookPage({ title: titleEl.value.trim() || "Untitled" }); });
+    contentEl.addEventListener("blur", function () { saveNotebookPage({ content: contentEl.value }); });
+  }
+  function createNotebookPage() {
+    sb.from("notebook_pages").insert({ title: "Untitled", content: "" }).select().then(function (res) {
+      if (res.data && res.data[0]) currentNotebookId = res.data[0].id;
+      reload(renderNotebookTab);
+    });
+  }
+  function saveNotebookPage(patch) {
+    if (!currentNotebookId) return;
+    patch.updated_at = new Date().toISOString();
+    sb.from("notebook_pages").update(patch).eq("id", currentNotebookId).then(function () { reload(function () {}); });
+  }
+
+  initLock();
+})();
+</script>
+</body>
+</html>

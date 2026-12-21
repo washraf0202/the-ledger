@@ -161,7 +161,7 @@
   }
   .view-menu button:hover, .view-menu button.active { background: var(--accent-soft); }
   .view-menu button small { display: block; font-weight: 400; color: var(--ink-soft); font-size: 12px; margin-top: 2px; }
-  #budgetFrame { width: 100%; max-width: 640px; margin: 0 auto; display: none; border: none; height: 800px; }
+  .view-frame { width: 100%; max-width: 640px; margin: 0 auto; display: none; border: none; height: 800px; }
 </style>
 </head>
 <body>
@@ -183,6 +183,7 @@
       <div class="view-menu" id="viewMenu" hidden>
         <button type="button" data-view="ledger">🧾 The Ledger<small>Day-to-day spending</small></button>
         <button type="button" data-view="budget">💷 The Budget<small>Income, bills, savings &amp; living money</small></button>
+        <button type="button" data-view="planner">📔 The Planner<small>Schedule, habits, meals &amp; notes</small></button>
       </div>
     </div>
   </div>
@@ -268,36 +269,40 @@
     var menu = document.getElementById("viewMenu");
     var titleEl = document.getElementById("viewTitle");
     var appEl = document.getElementById("app");
-    var frame = null;
+    var VIEW_PAGES = { budget: "budget.html", planner: "planner.html" };
+    var VIEW_TITLES = { ledger: "🧾 The Ledger", budget: "💷 The Budget", planner: "📔 The Planner" };
+    var frames = {};
 
-    function ensureFrame() {
-      if (frame) return frame;
-      frame = document.createElement("iframe");
-      frame.id = "budgetFrame";
-      frame.src = "budget.html";
+    window.addEventListener("message", function (ev) {
+      if (!ev.data || ev.data.type !== "view-height" || !ev.data.height) return;
+      Object.keys(frames).forEach(function (k) {
+        if (frames[k].contentWindow === ev.source) frames[k].style.height = ev.data.height + "px";
+      });
+    });
+
+    function ensureFrame(view) {
+      if (frames[view]) return frames[view];
+      var frame = document.createElement("iframe");
+      frame.id = view + "Frame";
+      frame.className = "view-frame";
+      frame.src = VIEW_PAGES[view];
       frame.setAttribute("scrolling", "no");
       document.body.appendChild(frame);
-      window.addEventListener("message", function (ev) {
-        if (ev.data && ev.data.type === "budget-height" && frame && ev.source === frame.contentWindow && ev.data.height > 0) {
-          frame.style.height = ev.data.height + "px";
-        }
-      });
+      frames[view] = frame;
       return frame;
     }
 
     function setView(view) {
       try { localStorage.setItem("ledger_view", view); } catch (e) {}
-      titleEl.textContent = view === "budget" ? "💷 The Budget" : "🧾 The Ledger";
+      titleEl.textContent = VIEW_TITLES[view] || VIEW_TITLES.ledger;
       menu.querySelectorAll("button[data-view]").forEach(function (b) {
         b.classList.toggle("active", b.getAttribute("data-view") === view);
       });
-      if (view === "budget") {
-        appEl.style.display = "none";
-        ensureFrame().style.display = "block";
-      } else {
-        appEl.style.display = "block";
-        if (frame) frame.style.display = "none";
-      }
+      appEl.style.display = view === "ledger" ? "block" : "none";
+      Object.keys(VIEW_PAGES).forEach(function (k) {
+        if (k === view) ensureFrame(k).style.display = "block";
+        else if (frames[k]) frames[k].style.display = "none";
+      });
     }
 
     btn.addEventListener("click", function (ev) {

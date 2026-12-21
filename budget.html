@@ -418,7 +418,7 @@
     if (window.parent === window) return;
     document.body.classList.add("embedded");
     function reportHeight() {
-      try { parent.postMessage({ type: "budget-height", height: document.documentElement.scrollHeight }, "*"); } catch (e) {}
+      try { parent.postMessage({ type: "view-height", height: document.documentElement.scrollHeight }, "*"); } catch (e) {}
     }
     try {
       new ResizeObserver(reportHeight).observe(document.body);
