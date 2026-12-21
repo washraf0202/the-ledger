@@ -151,26 +151,6 @@
 
   .footer-line { font-size: 12px; color: var(--ink-faint); text-align: center; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 
-  .plan-intro { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; margin-bottom: 14px; }
-  .pay-period { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; background: var(--surface-raised); }
-  .pay-period:last-of-type { margin-bottom: 0; }
-  .pay-period.short { border-color: var(--danger); background: var(--danger-soft); }
-  .pay-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .pay-head .who { font-weight: 600; font-size: 14px; }
-  .pay-head .day { font-size: 11px; color: var(--ink-faint); font-weight: 500; }
-  .pay-head .amt { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 16px; }
-  .pay-lines { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-  .pay-line { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--ink-soft); }
-  .pay-line .amt { font-weight: 600; color: var(--ink); }
-  .pay-line.bills-list { flex-direction: column; gap: 2px; }
-  .pay-line.bills-list .bill-sub { font-size: 11.5px; color: var(--ink-faint); display: flex; justify-content: space-between; padding-left: 8px; }
-  .pay-result { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
-  .pay-result .l { font-size: 12.5px; font-weight: 600; }
-  .pay-result .v { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 15px; }
-  .pay-result .v.neg { color: var(--danger); }
-  .pay-result .v.pos { color: var(--accent-ink); }
-  .pay-running { font-size: 11px; color: var(--ink-faint); text-align: right; margin-top: 2px; }
-  .pay-running .neg { color: var(--danger); font-weight: 600; }
 
   .cat-block { margin-top: 4px; }
   .cat-title { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); margin: 14px 0 6px; display: flex; justify-content: space-between; }
@@ -264,11 +244,6 @@
   <div class="card static">
     <div class="card-head"><h2>Where it goes</h2></div>
     <div class="card-body" id="whereBody"></div>
-  </div>
-
-  <div class="card" id="paydayCard">
-    <div class="card-head" data-toggle="paydayCard"><h2>Payday plan</h2><span class="chev">&#9656;</span></div>
-    <div class="card-body" id="paydayBody"></div>
   </div>
 
   <div class="card" id="savingsCard">
@@ -486,14 +461,13 @@
         renderAll();
       });
     });
-    ["paydayCard", "savingsCard", "livingCard", "billsCard"].forEach(function (id) {
+    ["savingsCard", "livingCard", "billsCard"].forEach(function (id) {
       document.querySelector('[data-toggle="' + id + '"]').addEventListener("click", function () {
         document.getElementById(id).classList.toggle("open");
       });
     });
     document.getElementById("livingCard").classList.add("open");
     document.getElementById("savingsCard").classList.add("open");
-    document.getElementById("paydayCard").classList.add("open");
   }
 
   function afterMonthChange() {
@@ -608,7 +582,6 @@
     renderYearStrip();
     renderIncome();
     renderWhere();
-    renderPaydayPlan();
     renderSavings();
     renderLiving();
     renderBills();
@@ -841,104 +814,6 @@
       '</div>' +
       '<div class="legend">' + legend + '</div>' +
       '</div>';
-  }
-
-  // ---- payday plan card ----
-  function computePaydayPlan(items) {
-    var nDays = daysInMonth(currentMonth);
-
-    var incomeItems = items.filter(function (i) { return i.kind === "income"; });
-    var byDay = {};
-    incomeItems.forEach(function (i) {
-      var d = i.due_day || 1;
-      if (!byDay[d]) byDay[d] = { day: d, amount: 0, labels: [] };
-      byDay[d].amount += i.amount;
-      byDay[d].labels.push(PERSON_LABEL[i.person] || i.person);
-    });
-    var paydays = Object.keys(byDay).map(function (d) { return byDay[d]; }).sort(function (a, b) { return a.day - b.day; });
-    if (!paydays.length) return null;
-
-    var bills = items.filter(function (i) { return i.kind === "expense"; }).map(function (i) {
-      return { label: i.label, amount: i.amount, day: i.due_day || 1, person: i.person };
-    });
-    var livingTotal = items.filter(function (i) { return i.kind === "living"; }).reduce(function (s, i) { return s + i.amount; }, 0);
-    var savingsTotal = items.filter(function (i) { return i.kind === "saving"; }).reduce(function (s, i) { return s + i.amount; }, 0);
-
-    var firstDay = paydays[0].day;
-    var periods = paydays.map(function (p, i) {
-      var start = p.day;
-      var end = (i + 1 < paydays.length) ? paydays[i + 1].day - 1 : nDays;
-      var length = end - start + 1;
-      var isLast = i === paydays.length - 1;
-      if (isLast) length += (firstDay - 1); // fold in the days before the first payday
-      return { payday: p, start: start, end: end, isLast: isLast, length: length };
-    });
-
-    var running = 0;
-    var rows = periods.map(function (per) {
-      var periodBills = bills.filter(function (b) {
-        if (per.isLast) return b.day >= per.start || b.day < firstDay;
-        return b.day >= per.start && b.day <= per.end;
-      }).sort(function (a, b) { return a.day - b.day; });
-      var billsSum = periodBills.reduce(function (s, b) { return s + b.amount; }, 0);
-      var livingShare = livingTotal * (per.length / nDays);
-      var savingsShare = savingsTotal * (per.length / nDays);
-      var obligation = billsSum + livingShare + savingsShare;
-      var left = per.payday.amount - obligation;
-      running += left;
-      return {
-        payday: per.payday, bills: periodBills, billsSum: billsSum,
-        livingShare: livingShare, savingsShare: savingsShare,
-        obligation: obligation, left: left, running: running
-      };
-    });
-
-    return { rows: rows, income: incomeItems.reduce(function (s, i) { return s + i.amount; }, 0) };
-  }
-
-  function renderPaydayPlan() {
-    var items = currentItems();
-    var plan = computePaydayPlan(items);
-    var body = document.getElementById("paydayBody");
-    if (!plan) { body.innerHTML = '<div class="empty-state">Add income with a payday to see a plan.</div>'; return; }
-
-    var html = '<div class="plan-intro">Both incomes are treated as one shared pot, not separate paycheques. ' +
-      'Money is assigned in the order it lands: living costs first, then whatever bills fall due before the ' +
-      'next payday, then this month\'s savings. The combined balance below carries forward through the whole ' +
-      'month, so it only counts as a real problem if that combined total goes negative \u2014 one payday coming ' +
-      'in lighter than that period\'s bills is normal and expected.</div>';
-
-    plan.rows.forEach(function (r) {
-      var who = r.payday.labels.join(" + ");
-      var short = r.running < 0;
-      html += '<div class="pay-period' + (short ? " short" : "") + '">';
-      html += '<div class="pay-head"><div><div class="who">' + escapeHtml(who) + '</div>' +
-        '<div class="day">Paid ' + ordinal(r.payday.day) + '</div></div>' +
-        '<div class="amt num">' + fmt(r.payday.amount) + '</div></div>';
-
-      html += '<div class="pay-lines">';
-      if (r.bills.length) {
-        html += '<div class="pay-line bills-list"><div>Bills due before next payday<span class="amt">' + fmt(r.billsSum) + '</span></div>';
-        r.bills.forEach(function (b) {
-          html += '<div class="bill-sub"><span>' + escapeHtml(b.label) + ' (' + ordinal(b.day) + ')</span><span>' + fmt(b.amount) + '</span></div>';
-        });
-        html += '</div>';
-      } else {
-        html += '<div class="pay-line"><span>Bills due before next payday</span><span class="amt">' + fmt(0) + '</span></div>';
-      }
-      html += '<div class="pay-line"><span>Living money (this share of the month)</span><span class="amt">' + fmt(r.livingShare) + '</span></div>';
-      if (r.savingsShare > 0) {
-        html += '<div class="pay-line"><span>Savings (this share of the month)</span><span class="amt">' + fmt(r.savingsShare) + '</span></div>';
-      }
-      html += '<div class="pay-line"><span>This payday\'s own net</span><span class="amt">' + (r.left < 0 ? "-" : "+") + fmt(Math.abs(r.left)) + '</span></div>';
-      html += '</div>';
-
-      html += '<div class="pay-result"><span class="l">' + (short ? "Combined balance \u2014 short" : "Combined balance after this payday") + '</span>' +
-        '<span class="v num ' + (short ? "neg" : "pos") + '">' + fmt(r.running) + '</span></div>';
-      html += '</div>';
-    });
-
-    body.innerHTML = html;
   }
 
   // ---- savings card ----
