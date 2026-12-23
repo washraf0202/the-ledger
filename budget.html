@@ -967,11 +967,23 @@
     document.getElementById("billsTot").textContent = fmt(total);
 
     var html = "";
-    var sortedItems = items.slice().sort(function (a, b) {
-      var da = a.due_day == null ? 99 : a.due_day, db = b.due_day == null ? 99 : b.due_day;
+    var byDay = {};
+    items.forEach(function (it) {
+      var key = it.due_day == null ? "none" : it.due_day;
+      if (!byDay[key]) byDay[key] = [];
+      byDay[key].push(it);
+    });
+    var dayKeys = Object.keys(byDay).sort(function (a, b) {
+      var da = a === "none" ? 99 : +a, db = b === "none" ? 99 : +b;
       return da - db;
     });
-    sortedItems.forEach(function (it) { html += billRow(it); });
+    dayKeys.forEach(function (key) {
+      var rows = byDay[key];
+      var subtotal = rows.reduce(function (s, i) { return s + i.amount; }, 0);
+      html += '<div class="cat-title">' + (key === "none" ? "No due date" : ordinal(+key)) +
+        '<span class="num">' + fmt(subtotal) + '</span></div>';
+      rows.forEach(function (it) { html += billRow(it); });
+    });
     if (!items.length) html += '<div class="empty-state">No fixed bills set up for this month yet.</div>';
 
     html += '<form class="add-form" id="addBillForm">' +
