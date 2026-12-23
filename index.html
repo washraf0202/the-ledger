@@ -420,12 +420,21 @@
   }
 
   var CATS = [
-    { id: "food",      label: "Food",      color: "#1f6e5c" },
-    { id: "transport",  label: "Transport", color: "#3f6ea0" },
-    { id: "bills",     label: "Bills",     color: "#a4442f" },
-    { id: "shopping",  label: "Shopping",  color: "#a9842f" },
-    { id: "fun",       label: "Fun",       color: "#7a4f9e" },
-    { id: "other",     label: "Other",     color: "#7a7f74" }
+    { id: "food",          label: "Food",             color: "#1f6e5c" },
+    { id: "transport",     label: "Transport",        color: "#3f6ea0" },
+    { id: "bills",         label: "Bills",            color: "#a4442f" },
+    { id: "debt",          label: "Debt repayments",  color: "#7a2e2e" },
+    { id: "shopping",      label: "Shopping",         color: "#a9842f" },
+    { id: "subscriptions", label: "Subscriptions",    color: "#c27a2e" },
+    { id: "health",        label: "Health & pets",    color: "#2e8a8a" },
+    { id: "personal",      label: "Personal care",    color: "#b05a9e" },
+    { id: "baby",          label: "Baby",             color: "#d98a9e" },
+    { id: "fun",           label: "Fun",              color: "#7a4f9e" },
+    { id: "holiday",       label: "Holiday & travel", color: "#2e6ab0" },
+    { id: "charity",       label: "Charity",          color: "#4f7a3e" },
+    { id: "remittance",    label: "Money sent abroad",color: "#5a6a7a" },
+    { id: "cash",          label: "Cash withdrawal",  color: "#8a7a5a" },
+    { id: "other",         label: "Other",            color: "#7a7f74" }
   ];
   function catInfo(id) { return CATS.filter(function (c) { return c.id === id; })[0] || null; }
 
@@ -679,11 +688,20 @@
 
   // ======================= BANK STATEMENT IMPORT =======================
   var CATEGORY_KEYWORDS = [
-    ["food", ["tesco","sainsbury","asda","morrison","aldi","lidl","waitrose","co-op","coop food","costa","starbucks","mcdonald","kfc","burger king","deliveroo","uber eats","just eat","greggs","nando","pizza","restaurant","cafe","caffe","bakery","iceland","farmfoods","pret a manger"]],
-    ["transport", ["uber","tfl","trainline","national rail","transport for london","shell","esso","bp","texaco","applegreen","fuel","petrol","parking","ringgo","justpark","taxi","addison lee","stagecoach","national express","avanti","lner","great western"]],
-    ["bills", ["council tax","thames water","severn trent","united utilities","octopus energy","british gas","edf energy","eon","e.on","scottish power","bulb energy","ovo energy","vodafone","ee limited","three mobile","o2","sky","virgin media","talktalk","bt group","mortgage","rent payment","landlord","insurance","direct debit","council"]],
-    ["shopping", ["amazon","ebay","argos","next retail","asos","ikea","primark","john lewis","boots","superdrug","wilko","b&q","screwfix","wickes","currys","google play","itunes"]],
-    ["fun", ["netflix","spotify","disney","now tv","cinema","odeon","vue","cineworld","steam","playstation","xbox","nintendo","puregym","pure gym","the gym","gym membership","pub","wetherspoon","brewdog"]]
+    ["food", ["tesco","sainsbury","asda","morrison","aldi","lidl","waitrose","co-op","coop food","costa","starbucks","mcdonald","kfc","burger king","deliveroo","uber eats","just eat","greggs","nando","pizza","restaurant","cafe","caffe","bakery","iceland","farmfoods","pret a manger","subway","dominos","chicken","huqqa"]],
+    ["transport", ["uber","tfl","trainline","national rail","transport for london","shell","esso","bp","texaco","applegreen","fuel","petrol","parking","ringgo","justpark","taxi","addison lee","stagecoach","national express","avanti","lner","great western","hertz","toll","dvla","yourparkingspace","costco pfs","costco wholesale petrol"]],
+    ["bills", ["council tax","thames water","severn trent","united utilities","octopus energy","british gas","edf energy","eon","e.on","scottish power","bulb energy","ovo energy","vodafone","ee limited","three mobile","o2","sky","virgin media","talktalk","bt group","mortgage","rent payment","landlord","insurance","direct debit","council","youfibre","hometree","admiral","goskippy"]],
+    ["debt", ["zopa","lowell","capital one","hsbc","payday","klarna pay later"]],
+    ["shopping", ["amazon","ebay","argos","next retail","asos","ikea","primark","john lewis","boots","superdrug","wilko","b&q","screwfix","wickes","currys","google play","itunes","klarna","tiktok shop","shein","very.co.uk","b&m","card factory"]],
+    ["subscriptions", ["netflix","spotify","disney","now tv","apple.com/bill","applecare","claude","google one","icloud"]],
+    ["health", ["pharmacy","chemist","vets","vet surgery","gym membership","puregym","pure gym","the gym","nrg gym"]],
+    ["personal", ["salon","barber","hairdresser","sephora","nails"]],
+    ["baby", ["baby","bambino","window to the womb"]],
+    ["fun", ["cinema","odeon","vue","cineworld","steam","playstation","xbox","nintendo","pub","wetherspoon","brewdog","padel"]],
+    ["holiday", ["airbnb","airalo","getyourguide","hotel","holiday inn","travelodge","premier inn"]],
+    ["charity", ["matw","launchgood","ummah welfare","sadaqah","zakat"]],
+    ["remittance", ["remitly","wise transfer","moneygram","western union"]],
+    ["cash", ["atm","notemachine","cash withdrawal"]]
   ];
   function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
   function guessCategory(desc) {
@@ -785,11 +803,22 @@
     return { dateIdx: dateIdx, descIdx: descIdx, amountIdx: amountIdx, debitIdx: debitIdx, creditIdx: creditIdx };
   }
 
+  var INTERNAL_TRANSFER_RE = [
+    /\bwaqar ashraf\b/i, /\bzahraa hussein\b/i, /\bzahraa sheereen hussein\b/i,
+    /\bown account\b/i, /\btrading 212\b/i,
+    /\bawais safdar\b/i, /\bdaanish ejaz\b/i, /\bmaria ashraf\b/i, /\be a mamashee\b/i,
+    /\byasmeen ashraf\b/i, /\bmohammad ashraf\b/i, /\bmohammad shahbaz\b/i, /\bhumzah wasim\b/i,
+    /\bhashim anwar\b/i, /\baniqa ashraf\b/i, /\by ashraf\b/i, /\bhaider masued\b/i
+  ];
+  function isInternalTransfer(desc) {
+    return INTERNAL_TRANSFER_RE.some(function (re) { return re.test(desc); });
+  }
+
   function parseStatement(rows, bankKey) {
-    if (!rows.length) return { transactions: [], skippedCredits: 0, skippedUnparsed: 0 };
+    if (!rows.length) return { transactions: [], skippedCredits: 0, skippedUnparsed: 0, skippedInternal: 0 };
     var headers = rows[0].map(normHeader);
     var dataRows = rows.slice(1);
-    var transactions = [], skippedCredits = 0, skippedUnparsed = 0;
+    var transactions = [], skippedCredits = 0, skippedUnparsed = 0, skippedInternal = 0;
 
     var preset = bankKey !== "auto" ? BANK_PRESETS[bankKey] : null;
     var dateIdx, descIdx, amountIdx, flip = false, debitIdx = -1, creditIdx = -1;
@@ -826,12 +855,13 @@
 
       if (!dateKey || amount == null) { skippedUnparsed++; return; }
       if (amount >= 0) { skippedCredits++; return; } // only import spending, not incoming money
+      if (isInternalTransfer(desc || "")) { skippedInternal++; return; }
 
       transactions.push({ date: dateKey, description: (desc || "(no description)").trim(), amount: Math.round(Math.abs(amount) * 100) / 100 });
     });
 
     transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    return { transactions: transactions, skippedCredits: skippedCredits, skippedUnparsed: skippedUnparsed };
+    return { transactions: transactions, skippedCredits: skippedCredits, skippedUnparsed: skippedUnparsed, skippedInternal: skippedInternal };
   }
 
   function existingEntryKeys() {
@@ -895,6 +925,7 @@
         statChip("Already added", items.length - newCount) +
         statChip("Total (new)", fmt(total)) +
         (parsed.skippedCredits ? statChip("Incoming (skipped)", parsed.skippedCredits) : "") +
+        (parsed.skippedInternal ? statChip("Internal transfers (skipped)", parsed.skippedInternal) : "") +
         '</div>';
 
       html += '<div class="import-preview" id="importPreviewList">' + items.map(function (it, idx) {
