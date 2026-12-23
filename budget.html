@@ -785,33 +785,14 @@
     var unallocated = Math.max(0, totals.left);
     if (unallocated > 0) slices.push({ label: "Unallocated", amount: unallocated, color: "#9a9d92" });
 
-    var total = Math.max(totals.income, slices.reduce(function (s, x) { return s + x.amount; }, 0), 0.01);
-    var r = 50, cx = 60, cy = 60, circ = 2 * Math.PI * r, cum = 0;
-    var circles = slices.map(function (s) {
-      var len = (s.amount / total) * circ;
-      var dash = len + " " + (circ - len);
-      var offset = -cum;
-      cum += len;
-      return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="16" ' +
-        'stroke-dasharray="' + dash + '" stroke-dashoffset="' + offset + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"></circle>';
-    }).join("");
-
     var legendSorted = slices.slice().sort(function (a, b) { return b.amount - a.amount; });
     var legend = legendSorted.map(function (s) {
-      var pct = totals.income > 0 ? (s.amount / totals.income) * 100 : 0;
       return '<div class="legend-row"><span class="dot" style="background:' + s.color + '"></span>' +
         '<span class="lbl">' + escapeHtml(s.label) + '</span><span class="amt num">' + fmt(s.amount) + '</span>' +
-        '<span class="pct num">' + pct.toFixed(0) + '%</span></div>';
+        '</div>';
     }).join("");
 
     return '<div class="donut-wrap">' +
-      '<div class="donut-figure">' +
-      '<svg class="donut-svg" viewBox="0 0 120 120">' +
-      '<circle cx="60" cy="60" r="50" fill="none" stroke="var(--surface-raised)" stroke-width="16"></circle>' +
-      circles +
-      '</svg>' +
-      '<div class="donut-center"><div class="amt num">' + fmt(totals.income) + '</div><div class="lbl">Total income</div></div>' +
-      '</div>' +
       '<div class="legend">' + legend + '</div>' +
       '</div>';
   }
