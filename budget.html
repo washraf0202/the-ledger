@@ -591,8 +591,11 @@
 
   function renderYearStrip() {
     var html = "";
+    var dataMonths = monthsWithData();
+    var stripStart = currentMonth;
+    if (dataMonths.length && dataMonths[0] > stripStart) stripStart = dataMonths[0];
     for (var i = 0; i < 12; i++) {
-      var m = addMonths(currentMonth, i);
+      var m = addMonths(stripStart, i);
       var p = keyParts(m);
       var items = effectiveItemsForMonth(m);
       var isCurrent = m === currentMonth;
