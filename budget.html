@@ -1036,14 +1036,17 @@
       var da = a === "none" ? 99 : +a, db = b === "none" ? 99 : +b;
       return da - db;
     });
+    var shownCount = 0;
     dayKeys.forEach(function (key) {
+      if (key === "none") return;
       var rows = byDay[key];
+      shownCount += rows.length;
       var subtotal = rows.reduce(function (s, i) { return s + i.amount; }, 0);
-      html += '<div class="cat-title">' + (key === "none" ? "No due date" : ordinal(+key)) +
+      html += '<div class="cat-title">' + ordinal(+key) +
         '<span class="num">' + fmt(subtotal) + '</span></div>';
       rows.forEach(function (it) { html += billRow(it); });
     });
-    if (!items.length) html += '<div class="empty-state">No fixed bills set up for this month yet.</div>';
+    if (!shownCount) html += '<div class="empty-state">No fixed bills set up for this month yet.</div>';
 
     html += '<form class="add-form" id="addBillForm">' +
       '<div class="row"><input type="text" name="label" placeholder="Label" maxlength="80" required></div>' +
