@@ -1071,7 +1071,9 @@
         ev.stopPropagation();
         var id = t.getAttribute("data-tick");
         var cur = t.classList.contains("done");
+        var billItem = allItems.filter(function (x) { return x.id === id; })[0];
         updateItem(id, { done: !cur });
+        if (billItem) applyAutoDebtLink(billItem, !cur);
       });
     });
     body.querySelectorAll("[data-del-bill]").forEach(function (btn) {
@@ -1163,6 +1165,33 @@
   }
 
   // ---- debts card ----
+  var DEBT_AUTO_LINK = {
+    zahraa: { "Loan": "Loan", "Credit card": "Credit card" },
+    waqar: { "Bahadur": "Bahadur" }
+  };
+  function applyAutoDebtLink(billItem, isPaid) {
+    var map = DEBT_AUTO_LINK[billItem.person];
+    var debtLabel = map && map[billItem.label];
+    if (!debtLabel) return;
+    var debt = allDebts.filter(function (d) { return d.person === billItem.person && d.label === debtLabel; })[0];
+    if (!debt) return;
+    var existing = allDebtPayments.filter(function (p) {
+      return p.debt_id === debt.id && p.month === billItem.month && p.kind === "scheduled";
+    })[0];
+    if (isPaid) {
+      if (existing) return;
+      sb.from("debt_payments").insert({ debt_id: debt.id, month: billItem.month, amount: billItem.amount, kind: "scheduled" }).then(function (res) {
+        if (res.error) return;
+        var newBal = Math.max(0, debt.balance - billItem.amount);
+        sb.from("debts").update({ balance: newBal, done: newBal <= 0 }).eq("id", debt.id).then(refresh);
+      });
+    } else {
+      if (!existing) return;
+      sb.from("debt_payments").delete().eq("id", existing.id).then(function () {
+        sb.from("debts").update({ balance: debt.balance + (parseFloat(existing.amount) || 0), done: false }).eq("id", debt.id).then(refresh);
+      });
+    }
+  }
   function monthLabelShort(key) {
     if (!key) return null;
     var p = keyParts(key);
