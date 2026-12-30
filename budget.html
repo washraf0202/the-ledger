@@ -158,6 +158,14 @@
   .debt-monthly-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); margin-top: 4px; padding-left: 31px; }
   .debt-monthly-row .num { font-weight: 600; color: var(--gold); cursor: pointer; }
   .debt-monthly-row .num input { width: 80px; text-align: right; font-family: inherit; font-weight: 600; background: var(--surface-raised); border: 1px solid var(--accent); color: var(--ink); border-radius: 7px; padding: 3px 6px; }
+  .debt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding-left: 31px; }
+  .debt-pay-btn, .debt-extra-btn { font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 7px; padding: 5px 10px; cursor: pointer; border: 1px solid var(--line); background: var(--surface-raised); color: var(--ink); }
+  .debt-pay-btn.paid { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .debt-extra-btn { background: transparent; color: var(--ink-soft); }
+  .extra-amt { font-size: 12px; font-weight: 600; color: var(--gold); }
+  .extra-form { display: inline-flex; align-items: center; gap: 6px; }
+  .extra-form .extra-input { width: 80px; font-family: inherit; font-size: 12px; background: var(--surface-raised); border: 1px solid var(--accent); color: var(--ink); border-radius: 7px; padding: 4px 6px; }
+  .extra-form .extra-confirm { font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 7px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--accent); background: var(--accent); color: #fff; }
   .row-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .row-item:last-of-type { border-bottom: none; }
   #billsBody .row-item { margin-bottom: 8px; }
@@ -556,6 +564,13 @@
       allDebts = (res.data || []).map(normalizeDebt);
     });
   }
+  var allDebtPayments = [];
+  function loadDebtPayments() {
+    return sb.from("debt_payments").select("*").then(function (res) {
+      if (res.error) return;
+      allDebtPayments = res.data || [];
+    });
+  }
 
   function loadAll() {
     sb.from("budget_items").select("*").then(function (res) {
@@ -563,13 +578,14 @@
       dbReady = true;
       allItems = (res.data || []).map(normalizeRow);
       setSyncNote("");
-      loadDebts().then(function () {
+      Promise.all([loadDebts(), loadDebtPayments()]).then(function () {
         ensureMonthMaterialized(currentMonth).then(renderAll);
       });
     });
   }
   function loadAllSilent() {
     return Promise.all([
+      loadDebtPayments(),
       sb.from("budget_items").select("*").then(function (res) {
         if (res.error) return;
         allItems = (res.data || []).map(normalizeRow);
@@ -595,6 +611,10 @@
           loadAllSilent().then(renderAll);
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "debts" }, function () {
+          if (editingField) { pendingRefresh = true; return; }
+          loadAllSilent().then(renderAll);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "debt_payments" }, function () {
           if (editingField) { pendingRefresh = true; return; }
           loadAllSilent().then(renderAll);
         })
@@ -1231,6 +1251,53 @@
       });
     });
 
+    body.querySelectorAll("[data-pay-debt]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-pay-debt");
+        var paidId = btn.getAttribute("data-paid-id");
+        var amount = parseFloat(btn.getAttribute("data-amount")) || 0;
+        var d = allDebts.filter(function (x) { return x.id === id; })[0];
+        if (!d) return;
+        btn.disabled = true;
+        if (paidId) {
+          sb.from("debt_payments").delete().eq("id", paidId).then(function () {
+            sb.from("debts").update({ balance: d.balance + amount, done: false }).eq("id", id).then(refresh);
+          });
+        } else {
+          sb.from("debt_payments").insert({ debt_id: id, month: currentMonth, amount: amount, kind: "scheduled" }).then(function (res) {
+            if (res.error) { btn.disabled = false; return; }
+            var newBal = Math.max(0, d.balance - amount);
+            sb.from("debts").update({ balance: newBal, done: newBal <= 0 }).eq("id", id).then(refresh);
+          });
+        }
+      });
+    });
+    body.querySelectorAll("[data-extra-debt]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-extra-debt");
+        var wrap = document.createElement("span");
+        wrap.className = "extra-form";
+        wrap.innerHTML = '<input type="number" step="0.01" min="0.01" placeholder="Amount" class="live-field extra-input">' +
+          '<button type="button" class="extra-confirm">Add</button>';
+        btn.replaceWith(wrap);
+        var inp = wrap.querySelector("input");
+        inp.focus();
+        function commit() {
+          var val = parseFloat(inp.value);
+          if (!isFinite(val) || val <= 0) { renderDebts(); return; }
+          var d = allDebts.filter(function (x) { return x.id === id; })[0];
+          if (!d) return;
+          sb.from("debt_payments").insert({ debt_id: id, month: currentMonth, amount: val, kind: "extra" }).then(function (res) {
+            if (res.error) return;
+            var newBal = Math.max(0, d.balance - val);
+            sb.from("debts").update({ balance: newBal, done: newBal <= 0 }).eq("id", id).then(refresh);
+          });
+        }
+        wrap.querySelector(".extra-confirm").addEventListener("click", commit);
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") commit(); });
+      });
+    });
+
     var form = document.getElementById("addDebtForm");
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
@@ -1259,6 +1326,18 @@
       if (d.target_month) sub.push("by " + monthLabelShort(d.target_month));
       if (monthsLeft != null) sub.push(monthsLeft > 0 ? monthsLeft + " month" + (monthsLeft === 1 ? "" : "s") + " left" : "overdue");
       if (d.plan_note) sub.push(d.plan_note);
+
+      var scheduledPaid = allDebtPayments.filter(function (p) { return p.debt_id === d.id && p.month === currentMonth && p.kind === "scheduled"; })[0];
+      var extraThisMonth = allDebtPayments.filter(function (p) { return p.debt_id === d.id && p.month === currentMonth && p.kind === "extra"; });
+      var extraTotal = extraThisMonth.reduce(function (s, p) { return s + (parseFloat(p.amount) || 0); }, 0);
+
+      var payBtn = "";
+      if (d.monthly_payment != null) {
+        payBtn = '<button class="debt-pay-btn' + (scheduledPaid ? " paid" : "") + '" data-pay-debt="' + d.id +
+          '" data-paid-id="' + (scheduledPaid ? scheduledPaid.id : "") + '" data-amount="' + d.monthly_payment + '">' +
+          (scheduledPaid ? "&#10003; Paid this month" : "Mark " + fmt(d.monthly_payment) + " paid") + '</button>';
+      }
+
       return '<div class="row-item"><div class="row-top">' +
         '<div class="tick" data-tick-debt="' + d.id + '" title="Mark cleared">&#10003;</div>' +
         '<div class="row-label">' + escapeHtml(d.label) +
@@ -1268,6 +1347,10 @@
         '</div>' +
         '<div class="debt-monthly-row"><span>Suggested monthly</span>' +
         '<span class="num" data-edit-monthly="' + d.id + '">' + (d.monthly_payment != null ? fmt(d.monthly_payment) + "/mo" : "set amount") + '</span></div>' +
+        '<div class="debt-actions">' + payBtn +
+        '<button class="debt-extra-btn" data-extra-debt="' + d.id + '">+ Extra payment</button>' +
+        (extraTotal > 0 ? '<span class="extra-amt num">+' + fmt(extraTotal) + ' extra this month</span>' : "") +
+        '</div>' +
         '</div>';
     }
   }
