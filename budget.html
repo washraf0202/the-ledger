@@ -154,6 +154,10 @@
 
   .cat-block { margin-top: 4px; }
   .cat-title { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); margin: 14px 0 6px; display: flex; justify-content: space-between; }
+  .plan-intro { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; margin-bottom: 4px; }
+  .debt-monthly-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); margin-top: 4px; padding-left: 31px; }
+  .debt-monthly-row .num { font-weight: 600; color: var(--gold); cursor: pointer; }
+  .debt-monthly-row .num input { width: 80px; text-align: right; font-family: inherit; font-weight: 600; background: var(--surface-raised); border: 1px solid var(--accent); color: var(--ink); border-radius: 7px; padding: 3px 6px; }
   .row-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .row-item:last-of-type { border-bottom: none; }
   #billsBody .row-item { margin-bottom: 8px; }
@@ -261,6 +265,11 @@
   <div class="card" id="billsCard">
     <div class="card-head" data-toggle="billsCard"><h2>Fixed bills</h2><span class="tot num" id="billsTot">£0.00</span><span class="chev">&#9656;</span></div>
     <div class="card-body" id="billsBody"></div>
+  </div>
+
+  <div class="card" id="debtsCard">
+    <div class="card-head" data-toggle="debtsCard"><h2>Debt payoff plan</h2><span class="tot num" id="debtsTot">£0.00</span><span class="chev">&#9656;</span></div>
+    <div class="card-body" id="debtsBody"></div>
   </div>
 
   <div class="sync-note" id="syncNote"></div>
@@ -463,7 +472,7 @@
         renderAll();
       });
     });
-    ["savingsCard", "livingCard", "billsCard"].forEach(function (id) {
+    ["savingsCard", "livingCard", "billsCard", "debtsCard"].forEach(function (id) {
       document.querySelector('[data-toggle="' + id + '"]').addEventListener("click", function () {
         document.getElementById(id).classList.toggle("open");
       });
@@ -531,20 +540,42 @@
     return sb.from("budget_items").upsert(rows, { onConflict: "month,label,person" }).then(function () { return loadAllSilent(); });
   }
 
+  var allDebts = [];
+  function normalizeDebt(row) {
+    return {
+      id: row.id, person: row.person, label: row.label || "",
+      balance: typeof row.balance === "number" ? row.balance : parseFloat(row.balance) || 0,
+      target_month: row.target_month || null,
+      monthly_payment: row.monthly_payment == null ? null : (typeof row.monthly_payment === "number" ? row.monthly_payment : parseFloat(row.monthly_payment) || 0),
+      plan_note: row.plan_note || null, sort_order: row.sort_order || 0, done: !!row.done
+    };
+  }
+  function loadDebts() {
+    return sb.from("debts").select("*").then(function (res) {
+      if (res.error) return;
+      allDebts = (res.data || []).map(normalizeDebt);
+    });
+  }
+
   function loadAll() {
     sb.from("budget_items").select("*").then(function (res) {
       if (res.error) { dbError = res.error; setSyncNote("Can't reach the shared budget right now.", true); return; }
       dbReady = true;
       allItems = (res.data || []).map(normalizeRow);
       setSyncNote("");
-      ensureMonthMaterialized(currentMonth).then(renderAll);
+      loadDebts().then(function () {
+        ensureMonthMaterialized(currentMonth).then(renderAll);
+      });
     });
   }
   function loadAllSilent() {
-    return sb.from("budget_items").select("*").then(function (res) {
-      if (res.error) return;
-      allItems = (res.data || []).map(normalizeRow);
-    });
+    return Promise.all([
+      sb.from("budget_items").select("*").then(function (res) {
+        if (res.error) return;
+        allItems = (res.data || []).map(normalizeRow);
+      }),
+      loadDebts()
+    ]);
   }
   function normalizeRow(row) {
     return {
@@ -560,6 +591,10 @@
     try {
       sb.channel("budget-items-changes")
         .on("postgres_changes", { event: "*", schema: "public", table: "budget_items" }, function () {
+          if (editingField) { pendingRefresh = true; return; }
+          loadAllSilent().then(renderAll);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "debts" }, function () {
           if (editingField) { pendingRefresh = true; return; }
           loadAllSilent().then(renderAll);
         })
@@ -587,6 +622,7 @@
     renderSavings();
     renderLiving();
     renderBills();
+    renderDebts();
   }
 
   function renderYearStrip() {
@@ -1100,6 +1136,139 @@
       }
       h += '</div>';
       return h;
+    }
+  }
+
+  // ---- debts card ----
+  function monthLabelShort(key) {
+    if (!key) return null;
+    var p = keyParts(key);
+    return MONTH_NAMES[p.m].slice(0, 3) + " " + p.y;
+  }
+  function monthsBetween(fromKey, toKey) {
+    var a = keyParts(fromKey), b = keyParts(toKey);
+    return (b.y - a.y) * 12 + (b.m - a.m) + 1;
+  }
+  function renderDebts() {
+    var items = filterByPerson(allDebts.filter(function (d) { return !d.done; }));
+    var totalBalance = items.reduce(function (s, d) { return s + d.balance; }, 0);
+    var totalMonthly = items.reduce(function (s, d) { return s + (d.monthly_payment || 0); }, 0);
+    document.getElementById("debtsTot").textContent = fmt(totalMonthly) + "/mo";
+
+    var byPerson = { waqar: [], zahraa: [], joint: [] };
+    items.forEach(function (d) { (byPerson[d.person] || byPerson.joint).push(d); });
+
+    var html = '<div class="plan-intro">Debts with a target month show the monthly payment needed to clear ' +
+      'them by then, and count toward the totals below. Debts with no deadline are tracked but left out of ' +
+      'the plan — give one a target month (or set an amount directly) to bring it in. Edit the balance as ' +
+      'you pay things down.</div>';
+
+    ["waqar", "zahraa", "joint"].forEach(function (p) {
+      var rows = byPerson[p].slice().sort(function (a, b) { return a.sort_order - b.sort_order; });
+      if (!rows.length) return;
+      var subBalance = rows.reduce(function (s, d) { return s + d.balance; }, 0);
+      var subMonthly = rows.reduce(function (s, d) { return s + (d.monthly_payment || 0); }, 0);
+      html += '<div class="cat-title">' + PERSON_LABEL[p] + '<span class="num">' + fmt(subBalance) + ' owed · ' + fmt(subMonthly) + '/mo</span></div>';
+      rows.forEach(function (d) { html += debtRow(d); });
+    });
+
+    if (!items.length) html += '<div class="empty-state">No debts tracked yet.</div>';
+
+    html += '<form class="add-form" id="addDebtForm">' +
+      '<div class="row"><input type="text" name="label" placeholder="Label" maxlength="80" required></div>' +
+      '<div class="row">' +
+      '<input type="number" name="balance" class="amt-input" placeholder="Balance owed" step="0.01" min="0.01" required>' +
+      '<input type="number" name="monthly_payment" class="amt-input" placeholder="Monthly £" step="0.01" min="0">' +
+      '</div>' +
+      '<div class="row"><input type="month" name="target_month" class="month-input" title="Target payoff month (optional)">' +
+      '<select name="person"><option value="waqar">Waqar</option><option value="zahraa">Zahraa</option><option value="joint" selected>Joint</option></select></div>' +
+      '<div class="row"><button type="submit">Add debt</button></div>' +
+      '<div class="form-err"></div></form>';
+
+    var body = document.getElementById("debtsBody");
+    body.innerHTML = html;
+
+    body.querySelectorAll("[data-tick-debt]").forEach(function (t) {
+      t.addEventListener("click", function () {
+        var id = t.getAttribute("data-tick-debt");
+        var cur = t.classList.contains("done");
+        sb.from("debts").update({ done: !cur }).eq("id", id).then(refresh);
+      });
+    });
+    body.querySelectorAll("[data-del-debt]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        startDelete(btn, function () { sb.from("debts").delete().eq("id", btn.getAttribute("data-del-debt")).then(refresh); });
+      });
+    });
+    body.querySelectorAll("[data-edit-balance]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var id = el.getAttribute("data-edit-balance");
+        var d = allDebts.filter(function (x) { return x.id === id; })[0];
+        el.innerHTML = '<input type="number" step="0.01" min="0" class="live-field" value="' + (d ? d.balance.toFixed(2) : "0.00") + '">';
+        var inp = el.querySelector("input");
+        inp.focus(); inp.select();
+        inp.addEventListener("blur", function () {
+          var val = parseFloat(inp.value);
+          if (isFinite(val) && val >= 0) sb.from("debts").update({ balance: val }).eq("id", id).then(refresh);
+          else renderDebts();
+        });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
+      });
+    });
+    body.querySelectorAll("[data-edit-monthly]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var id = el.getAttribute("data-edit-monthly");
+        var d = allDebts.filter(function (x) { return x.id === id; })[0];
+        el.innerHTML = '<input type="number" step="0.01" min="0" class="live-field" value="' + (d && d.monthly_payment != null ? d.monthly_payment.toFixed(2) : "0.00") + '">';
+        var inp = el.querySelector("input");
+        inp.focus(); inp.select();
+        inp.addEventListener("blur", function () {
+          var val = parseFloat(inp.value);
+          if (isFinite(val) && val >= 0) sb.from("debts").update({ monthly_payment: val }).eq("id", id).then(refresh);
+          else renderDebts();
+        });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
+      });
+    });
+
+    var form = document.getElementById("addDebtForm");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var label = form.label.value.trim();
+      var balance = parseFloat(form.balance.value);
+      var errEl = form.querySelector(".form-err");
+      if (!label) { errEl.textContent = "Add a label."; return; }
+      if (!isFinite(balance) || balance <= 0) { errEl.textContent = "Enter a balance greater than 0."; return; }
+      var monthly = form.monthly_payment.value ? parseFloat(form.monthly_payment.value) : null;
+      sb.from("debts").insert({
+        label: label, balance: Math.round(balance * 100) / 100, person: form.person.value,
+        monthly_payment: monthly, target_month: form.target_month.value || null
+      }).then(function (res) { if (res.error) { errEl.textContent = "Couldn't save."; return; } form.reset(); refresh(); });
+    });
+
+    function startDelete(btn, onConfirm) {
+      if (btn.classList.contains("confirm")) { onConfirm(); return; }
+      btn.classList.add("confirm");
+      btn.textContent = "Delete?";
+      setTimeout(function () { btn.classList.remove("confirm"); btn.textContent = "✕"; }, 2500);
+    }
+
+    function debtRow(d) {
+      var monthsLeft = d.target_month ? monthsBetween(currentMonth, d.target_month) : null;
+      var sub = [];
+      if (d.target_month) sub.push("by " + monthLabelShort(d.target_month));
+      if (monthsLeft != null) sub.push(monthsLeft > 0 ? monthsLeft + " month" + (monthsLeft === 1 ? "" : "s") + " left" : "overdue");
+      if (d.plan_note) sub.push(d.plan_note);
+      return '<div class="row-item"><div class="row-top">' +
+        '<div class="tick" data-tick-debt="' + d.id + '" title="Mark cleared">&#10003;</div>' +
+        '<div class="row-label">' + escapeHtml(d.label) +
+        '<div class="row-sub">' + personBadge(d.person) + (sub.length ? " · " + sub.join(" · ") : "") + '</div></div>' +
+        '<div class="row-amt num" data-edit-balance="' + d.id + '">' + fmt(d.balance) + '</div>' +
+        '<button class="del-btn" data-del-debt="' + d.id + '">✕</button>' +
+        '</div>' +
+        '<div class="debt-monthly-row"><span>Suggested monthly</span>' +
+        '<span class="num" data-edit-monthly="' + d.id + '">' + (d.monthly_payment != null ? fmt(d.monthly_payment) + "/mo" : "set amount") + '</span></div>' +
+        '</div>';
     }
   }
 
